@@ -1,3 +1,4 @@
+import 'package:exotic/core/env.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:exotic/data/repositories/searchProductPage/searchProductPage.dart';
@@ -23,7 +24,7 @@ class SearchproductRepo extends ISearchProductRepo {
   Future<Map<String, dynamic>> searchProduct(String query) async {
     try {
       final response = await http.get(
-        Uri.parse("https://xotic.in/api/search_products.php?q=$query"),
+        Uri.parse("$kLegacyApi/search_products.php?q=$query"),
       );
 
       if (response.statusCode == 200) {
@@ -94,7 +95,7 @@ class SearchproductRepo extends ISearchProductRepo {
   Future<Map<String, dynamic>> fetchSearchSuggestions() async {
     try {
       final response = await http.get(
-        Uri.parse("https://xotic.in/api/search-suggestions-mobile.php"),
+        Uri.parse("$kLegacyApi/search-suggestions-mobile.php"),
       );
 
       if (response.statusCode == 200) {

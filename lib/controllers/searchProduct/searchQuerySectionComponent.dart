@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:exotic/data/blocs/searchProduct/bloc/search_product_bloc.dart';
 
@@ -58,6 +59,16 @@ class _SearchquerysectioncomponentState
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
+      autofocus: true,
+      textInputAction: TextInputAction.search,
+      onSubmitted: (value) {
+        final q = value.trim();
+        if (q.isEmpty) return;
+        context.push(
+          "/ProductsViewer",
+          extra: {"url": "/search_products.php?q=${Uri.encodeQueryComponent(q)}", "title": q},
+        );
+      },
       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
         fontFamily: 'Roboto',
         fontWeight: FontWeight.w400,

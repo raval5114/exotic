@@ -1,3 +1,4 @@
+import 'package:exotic/core/api/api_client.dart';
 import 'dart:ui';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,11 +107,13 @@ class _PasswordScreenComponentState extends State<PasswordScreenComponent>
           final email = context.read<UserProvider>().user!.email;
           final mobileno = context.read<UserProvider>().user!.phone;
 
-          // Persist login so the user stays signed in across restarts
+          // Login token is persisted only after the OTP step succeeds
+          // (passwords are never stored on the device).
+          SessionStore.setPending(state.data['token'] as String?);
+          final loginEmail = context.read<UserLoginProvider>().email;
           SharedPreferences.getInstance().then((prefs) {
-            prefs.setString('email', context.read<UserLoginProvider>().email);
-            prefs.setString(
-                'password', context.read<UserLoginProvider>().password);
+            prefs.setString('email', loginEmail);
+            prefs.remove('password');
           });
 
           context.read<AuthBloc>().add(

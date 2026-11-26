@@ -186,7 +186,7 @@ class _MainAuthComponenStateState extends State<MainAuthComponenState>
                             ),
                             SizedBox(height: t.spaceLG),
                             Text(
-                              'Exotic',
+                              'Xotic',
                               style: theme.textTheme.displaySmall?.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,

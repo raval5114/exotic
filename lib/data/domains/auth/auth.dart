@@ -1,26 +1,51 @@
+import 'package:exotic/core/env.dart';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 import 'package:exotic/utils/exception.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:flutter/material.dart';
 import 'package:exotic/data/repositories/auth/auth.dart';
-import 'package:mailer/mailer.dart';
-import 'package:mailer/smtp_server.dart';
+import 'package:exotic/core/api/api_client.dart';
 
 class AuthService extends IAuthRepo {
+  Map<String, dynamic> _decodeResponse(http.Response response) {
+    final raw = response.body.trim();
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+      return {'data': decoded};
+    } catch (_) {
+      // If the PHP backend emitted notices/warnings/HTML before the JSON payload,
+      // extract the JSON object substring between { and }
+      final startIndex = raw.indexOf('{');
+      final endIndex = raw.lastIndexOf('}');
+      if (startIndex != -1 && endIndex != -1 && endIndex > startIndex) {
+        try {
+          final jsonSub = raw.substring(startIndex, endIndex + 1);
+          final decoded = jsonDecode(jsonSub);
+          if (decoded is Map<String, dynamic>) return decoded;
+          return {'data': decoded};
+        } catch (_) {}
+      }
+
+      throw AuthException(
+        statusCode: response.statusCode,
+        message: response.statusCode >= 500
+            ? 'Server error (${response.statusCode}). Please try again later.'
+            : 'Invalid server response.',
+        errors: const [],
+      );
+    }
+  }
+
   @override
   Future<Map<String, dynamic>?> loginWithEmail({
     required String email,
     required String password,
   }) async {
     try {
-      final Uri url = Uri(
-        scheme: "https",
-        host: "xotic.in",
-        path: "/api/login.php",
-      );
+      final Uri url = Uri.parse("$kLegacyApi/login.php");
 
       var response = await http.post(
         url,
@@ -31,12 +56,11 @@ class AuthService extends IAuthRepo {
         body: jsonEncode({'identifier': "${email}", 'password': "${password}"}),
       );
 
+      final decoded = _decodeResponse(response);
       if (response.statusCode == 200) {
-        return jsonDecode(response.body);
+        return decoded;
       } else {
-        final decoded = jsonDecode(response.body);
-
-        throw AuthException.fromJson(decoded);
+        throw AuthException.fromJson(decoded, response.statusCode);
       }
     } catch (e) {
       debugPrint("🔴 Login error: $e");
@@ -55,7 +79,7 @@ class AuthService extends IAuthRepo {
     required String password,
   }) async {
     try {
-      final Uri url = Uri.parse("https://xotic.in/api/register.php");
+      final Uri url = Uri.parse("$kLegacyApi/register.php");
 
       final request =
           http.MultipartRequest('POST', url)
@@ -77,12 +101,11 @@ class AuthService extends IAuthRepo {
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
 
+      final decoded = _decodeResponse(response);
       if (response.statusCode == 201 || response.statusCode == 200) {
-        return jsonDecode(response.body);
+        return decoded;
       } else {
-        final decoded = jsonDecode(response.body);
-
-        throw AuthException.fromJson(decoded);
+        throw AuthException.fromJson(decoded, response.statusCode);
       }
     } catch (e) {
       debugPrint("🔴 Registration error: $e");
@@ -96,58 +119,72 @@ class AuthService extends IAuthRepo {
     throw UnimplementedError("Sign-out is not implemented yet.");
   }
 
-  @override
-  Future<int> sendOtpEmail(String email) async {
-    final otp = Random().nextInt(9000) + 1000;
+  // ── Server-side OTP (api/v1/auth/*) ────────────────────────────────────
+  // The OTP is generated, sent and verified on the server; the app never sees it.
+  static String _otpIdentifier = '';
+  static String? lastResetToken;
 
-    final smtpServer = SmtpServer(
-      'smtpout.secureserver.net',
-      port: 465,
-      ssl: true,
-      username: 'donotreply@xotic.in',
-      password: 'Waploft\$9874',
-    );
+  /// login = finishing a password login (a pending token exists),
+  /// reset = forgot-password flow.
+  static bool get isLoginOtp => SessionStore.hasPending;
 
-    final message =
-        Message()
-          ..from = Address('donotreply@xotic.in', 'Xotic')
-          ..recipients.add(email)
-          ..subject = 'Your OTP for Verification'
-          ..html =
-              "$otp is your Xotic OTP. Please DO NOT share this OTP with anyone. – Team Xotic";
-
-    await send(message, smtpServer);
-
-    print("Generated OTP in service: $otp");
-
-    return otp;
+  Future<int> _sendOtp(String identifier, String channel) async {
+    _otpIdentifier = identifier.trim();
+    try {
+      await ApiClient.instance.post('auth/otp_send.php', body: {
+        'identifier': _otpIdentifier,
+        'channel': channel,
+        'purpose': isLoginOtp ? 'login' : 'reset',
+      });
+      return 0;
+    } on ApiException catch (e) {
+      throw AuthException(statusCode: e.statusCode, message: e.message, errors: const []);
+    }
   }
 
   @override
-  Future<int> sendOtpSms(String mobileNo) async {
+  Future<int> sendOtpEmail(String email) => _sendOtp(email, 'email');
+
+  @override
+  Future<int> sendOtpSms(String mobileNo) => _sendOtp(mobileNo, 'sms');
+
+  /// Verifies the code with the server. Returns true when correct.
+  Future<bool> verifyOtp(String code) async {
+    final pending = SessionStore.pendingToken;
     try {
-      final Uri url = Uri.parse("https://xotic.in/api/send_otp.php");
-      final request = http.MultipartRequest('POST', url)
-        ..fields['mobile'] = mobileNo;
+      final res = await ApiClient.instance.post(
+        'auth/otp_verify.php',
+        body: {
+          'identifier': _otpIdentifier,
+          'code': code,
+          'purpose': isLoginOtp ? 'login' : 'reset',
+        },
+        tokenOverride: pending,
+      );
+      final data = (res['data'] as Map?) ?? {};
+      lastResetToken = data['reset_token'] as String?;
+      return true;
+    } on ApiException catch (e) {
+      if (e.code == 'INVALID_OTP') return false;
+      throw AuthException(statusCode: e.statusCode, message: e.message, errors: const []);
+    }
+  }
 
-      final streamedResponse = await request.send();
-      final response = await http.Response.fromStream(streamedResponse);
-
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
-        if (decoded['status'] == 'success') {
-          return int.parse(decoded['otp'].toString());
-        } else {
-          throw Exception(decoded['message'] ?? 'Failed to send OTP');
-        }
-      } else {
-        throw Exception(
-          'Failed to send SMS OTP, status code: ${response.statusCode}',
-        );
-      }
-    } catch (e) {
-      debugPrint("🔴 SMS OTP error: $e");
-      rethrow;
+  /// Sets a new password after a verified forgot-password OTP.
+  Future<String> resetPassword(String newPassword) async {
+    final t = lastResetToken;
+    if (t == null) {
+      throw AuthException(statusCode: 422, message: 'Please verify the OTP again.', errors: const []);
+    }
+    try {
+      final res = await ApiClient.instance.post('auth/reset_password.php', body: {
+        'reset_token': t,
+        'password': newPassword,
+      });
+      lastResetToken = null;
+      return (res['message'] as String?) ?? 'Password updated';
+    } on ApiException catch (e) {
+      throw AuthException(statusCode: e.statusCode, message: e.message, errors: const []);
     }
   }
 
@@ -162,7 +199,7 @@ class AuthService extends IAuthRepo {
   }) async {
     try {
       final Uri url = Uri.parse(
-        "https://xotic.in/api/customers/customer_update.php",
+        "$kLegacyApi/customers/customer_update.php",
       );
 
       final request =
@@ -183,11 +220,12 @@ class AuthService extends IAuthRepo {
         );
       }
 
+      request.headers.addAll(await SessionStore.authHeaders());
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
 
       if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
+        final decoded = _decodeResponse(response);
         return (decoded['status'] == true || decoded['status'] == 'success');
       } else {
         return false;

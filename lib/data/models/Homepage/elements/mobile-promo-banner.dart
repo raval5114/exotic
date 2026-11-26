@@ -18,12 +18,16 @@ class MobilePromoBanner implements PageElement {
   @override
   final List<MobileBannerItems> items;
 
+  /// Height set in the admin panel (px), 0 = app default.
+  final double bannerHeight;
+
   MobilePromoBanner({
     required this.config,
     required this.elementId,
     required this.elementType,
     required this.items,
     required this.title,
+    this.bannerHeight = 0,
   });
 
   factory MobilePromoBanner.fromJson(Map<String, dynamic> json) {
@@ -36,6 +40,10 @@ class MobilePromoBanner implements PageElement {
 
     return MobilePromoBanner(
       title: json['title'] ?? '',
+      bannerHeight: double.tryParse(
+            '${(json['data'] is Map ? json['data']['banner_height'] : null) ?? ''}'.replaceAll(RegExp(r'[^0-9.]'), ''),
+          ) ??
+          0,
       elementId: json['element_id'] ?? 0,
       elementType: json['element_type'] ?? '',
       config:

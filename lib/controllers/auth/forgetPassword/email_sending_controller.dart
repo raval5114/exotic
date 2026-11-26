@@ -1,3 +1,6 @@
+import 'package:exotic/data/domains/auth/auth.dart';
+import 'package:exotic/view/auth/updatePassword/update_password.dart';
+import 'package:exotic/core/api/api_client.dart';
 import 'dart:ui';
 import 'package:exotic/data/blocs/auth/bloc/auth_bloc.dart';
 import 'package:exotic/data/providers/user_login_provider.dart';
@@ -114,9 +117,10 @@ class _EmailSendingControllerState extends State<EmailSendingController>
   }
 
   void setEmailAndPasswordPrefs(String email, String password) async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    prefs.setString("email", email);
-    prefs.setString("password", password);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('email', email);
+    await prefs.remove('password'); // never keep the password on device
+    await SessionStore.commitPending();
   }
 
   @override
@@ -130,8 +134,13 @@ class _EmailSendingControllerState extends State<EmailSendingController>
               _isSuccess = true;
               _isError = false;
             });
+            final isLogin = AuthService.isLoginOtp;
             Future.delayed(const Duration(milliseconds: 600), () {
               if (!mounted) return;
+              if (!isLogin) {
+                context.pushReplacement('/dynamicRoute', extra: () => const UpdatePasswordScreen());
+                return;
+              }
               context.read<UserLoginProvider>().clearOtp();
               setEmailAndPasswordPrefs(
                 widget.email,

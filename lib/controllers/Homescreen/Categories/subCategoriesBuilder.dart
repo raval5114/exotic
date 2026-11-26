@@ -15,10 +15,21 @@ class _SubCategoriesBuilderState extends State<SubCategoriesBuilder> {
   Widget build(BuildContext context) {
     return Consumer<CategoriesProvider>(
       builder: (context, provider, child) {
-        final currentCategory = provider.currentCategory;
+        var currentCategory = provider.currentCategory;
+
+        // Nothing selected yet → select the first top-level category.
+        if (currentCategory == null && provider.topLevelCategories.isNotEmpty) {
+          currentCategory = provider.topLevelCategories.first;
+          final first = currentCategory;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (provider.currentCategory == null) provider.setCurrentCategory(first);
+          });
+        }
 
         if (currentCategory == null) {
-          return const Center(child: Text("No category selected"));
+          return const Center(
+            child: Text('Pick a category', style: TextStyle(color: Color(0xFF6B7280))),
+          );
         }
 
         // Get subcategories for selected category
@@ -31,7 +42,16 @@ class _SubCategoriesBuilderState extends State<SubCategoriesBuilder> {
                 .toList();
 
         if (validSubcategories.isEmpty) {
-          return const Center(child: Text("No subcategories available"));
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'More products are coming soon in this category.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF6B7280), height: 1.4),
+              ),
+            ),
+          );
         }
 
         return ListView.separated(

@@ -1,6 +1,6 @@
 import 'package:exotic/controllers/Homescreen/Homepage/rowPage.dart';
 import 'package:exotic/data/models/Homepage/PageModel.dart';
-import 'package:exotic/controllers/src/ad_blocks/widgets/ad_block.dart';
+import 'package:exotic/features/ads/sponsored_slot.dart';
 import 'package:flutter/material.dart';
 
 class Pagecomponent extends StatelessWidget {
@@ -19,12 +19,13 @@ class Pagecomponent extends StatelessWidget {
     final int midIndex = rows.length ~/ 2;
 
     return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
+      // Always scrollable so pull-to-refresh works even on short pages.
+      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Dynamic Top Ad Placement
-          const AdBlock(page: 'homepage', position: 'top', limit: 3),
+          const SponsoredSlot(page: 'homepage', position: 'top', limit: 4),
 
           ...List.generate(rows.length * 2 - 1, (index) {
             final rowIndex = index ~/ 2;
@@ -41,11 +42,10 @@ class Pagecomponent extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     rowWidget,
-                    const SizedBox(height: 12),
-                    const AdBlock(
+                    const SponsoredSlot(
                       page: 'homepage',
                       position: 'middle',
-                      limit: 4,
+                      limit: 6,
                     ),
                   ],
                 );
@@ -59,7 +59,7 @@ class Pagecomponent extends StatelessWidget {
           }),
 
           // Dynamic Bottom Ad Placement
-          const AdBlock(page: 'homepage', position: 'bottom', limit: 3),
+          const SponsoredSlot(page: 'homepage', position: 'bottom', limit: 6),
           const SizedBox(height: 24),
         ],
       ),

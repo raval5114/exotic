@@ -1,3 +1,4 @@
+import 'package:exotic/core/admin_links.dart';
 import 'package:exotic/controllers/Homescreen/Homepage/Elements/src/mobile_3d_icon_tray_items.dart';
 import 'package:exotic/data/models/Homepage/elements/mobile_3d_icon_tray.dart';
 import 'package:flutter/material.dart';
@@ -19,9 +20,9 @@ class Mobile3dIconTrayComponent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Section title if provided
-        if (element.title.isNotEmpty) ...[
+        if (elementHeading(element.title).isNotEmpty) ...[
           Text(
-            element.title,
+            elementHeading(element.title),
             style: const TextStyle(
               fontFamily: 'Roboto',
               fontSize: 18,

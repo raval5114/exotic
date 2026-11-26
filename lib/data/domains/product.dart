@@ -1,3 +1,4 @@
+import 'package:exotic/core/env.dart';
 import 'dart:convert';
 import 'package:exotic/utils/newProductList.dart';
 import 'package:http/http.dart' as http;
@@ -8,7 +9,7 @@ class ProductService extends IProductsRepo {
   Future<List<Map<String, dynamic>>> fetchProductData() async {
     try {
       final response = await http.get(
-        Uri.parse("https://xotic.in/api/fetch_products.php"),
+        Uri.parse("$kLegacyApi/fetch_products.php"),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -52,7 +53,7 @@ class ProductService extends IProductsRepo {
   Future<Map<String, dynamic>> fetchProductById(String pid) async {
     try {
       final response = await http.get(
-        Uri.parse('https://xotic.in/api/single_product.php?id=$pid'),
+        Uri.parse('$kLegacyApi/single_product.php?id=$pid'),
         headers: {'Accept': 'application/json'},
       );
 

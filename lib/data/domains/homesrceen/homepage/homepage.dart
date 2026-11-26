@@ -1,125 +1,98 @@
+import 'dart:async';
 import 'dart:convert';
+
+import 'package:exotic/core/env.dart';
 import 'package:exotic/data/domains/homesrceen/homepage/homepage_caching_service.dart';
 import 'package:exotic/data/repositories/homescreen/homepage/homepage.dart';
 import 'package:exotic/utils/injection.dart';
-import 'package:flutter/rendering.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+/// Admin-managed mobile screens (admin panel → Elements → panel "mobile").
+///
+/// Strategy: stale-while-revalidate.
+///  * [cachedPage] returns the last saved copy instantly (no spinner on launch).
+///  * [fetchPage] ALWAYS asks the server, so anything saved in the admin panel
+///    shows up on the next open / tab switch / pull-to-refresh / app resume.
+///
+/// (Earlier the app only re-downloaded a screen when `x_pages.modified_at`
+/// changed — but the API sends `updated_at`, and editing an element never
+/// touches the page row, so saved changes never reached the app.)
 class HomePageRepo extends IHomePageRepo {
-  @override
-  Future<Map<String, dynamic>> getHomePageData({
-    String slug = "homepage",
-  }) async {
+  static const _timeout = Duration(seconds: 20);
+
+  HomepageCachingService get _cache => getit<HomepageCachingService>();
+
+  /// Last saved copy of a screen, or null.
+  Map<String, dynamic>? cachedPage(String slug) {
     try {
-      final cacheService = getit<HomepageCachingService>();
+      final c = _cache.getCachedHomepage(slug);
+      final page = c?['page'];
+      return page is Map ? Map<String, dynamic>.from(page) : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
-      /// Get cached homepage
-      final cached = cacheService.getCachedHomepage(slug);
+  /// Fresh copy from the server (also refreshes the offline cache).
+  Future<Map<String, dynamic>> fetchPage(String slug) async {
+    final uri = Uri.parse('$kLegacyApi/elements/page.php').replace(
+      queryParameters: {'slug': slug},
+    );
+    final res = await http
+        .get(uri, headers: const {'Cache-Control': 'no-cache', 'Accept': 'application/json'})
+        .timeout(_timeout);
+    if (res.statusCode != 200) {
+      throw Exception('Could not load this page (${res.statusCode})');
+    }
+    final decoded = jsonDecode(res.body);
+    if (decoded is! Map || decoded['success'] != true || decoded['page'] is! Map) {
+      throw Exception('Could not load this page');
+    }
+    final page = Map<String, dynamic>.from(decoded['page'] as Map);
+    final version = (decoded['version'] ?? '').toString();
+    unawaited(_cache.cacheHomepage(slug, version.isEmpty ? '${res.body.hashCode}' : version, page));
+    return page;
+  }
 
-      /// Get cached tabs
-      final cachedTabs = await cacheService.getCachedTabs();
-
-      String? tabVersion;
-
-      final tab = cachedTabs.firstWhere(
-        (e) => e['slug'] == slug,
-        orElse: () => {},
-      );
-
-      if (tab.isNotEmpty) {
-        tabVersion = "${tab['created_at']}_${tab['modified_at']}";
-      }
-
-      /// If cache exists and version matches
-      if (cached != null && tabVersion != null) {
-        if (cached['version'] == tabVersion) {
-          return jsonDecode(jsonEncode(cached['page']));
-        }
-      }
-
-      /// Call API
-      var response = await http.get(
-        Uri.parse('https://xotic.in/api/elements/page.php?slug=$slug'),
-      );
-
-      if (response.statusCode != 200) {
-        if (cached != null) {
-          return jsonDecode(jsonEncode(cached['page']));
-        }
-        throw Exception('Failed to load homepage data');
-      }
-
-      var decoded = jsonDecode(response.body);
-
-      if (decoded['success'] != true || decoded['page'] == null) {
-        if (cached != null) {
-          return jsonDecode(jsonEncode(cached['page']));
-        }
-        throw Exception('API returned success false');
-      }
-
-      final page = Map<String, dynamic>.from(decoded['page']);
-
-      /// Save new cache using tab version
-      if (tabVersion != null) {
-        await cacheService.cacheHomepage(slug, tabVersion, page);
-      }
-
-      return page;
+  /// Kept for the interface: fresh data, falling back to the saved copy offline.
+  @override
+  Future<Map<String, dynamic>> getHomePageData({String slug = 'homepage'}) async {
+    try {
+      return await fetchPage(slug);
     } catch (e) {
+      final cached = cachedPage(slug);
+      if (cached != null) return cached;
       rethrow;
     }
   }
 
+  /// Saved list of tabs (screens) — instant.
+  Future<List<Map<String, dynamic>>> cachedTabs() => _cache.getCachedTabs();
+
+  /// Tabs (screens) from the server, falling back to the saved list offline.
   @override
   Future<List<Map<String, dynamic>>> getHomepageTabsData() async {
-    final cachedTabs = await getit<HomepageCachingService>().getCachedTabs();
-
-    final uri = Uri.parse("https://xotic.in/api/elements/pages.php");
-    final response = await http.get(uri);
-
-    if (response.statusCode != 200) {
-      if (cachedTabs != null) {
-        return cachedTabs; // fallback to cache if API fails
+    try {
+      final res = await http
+          .get(Uri.parse('$kLegacyApi/elements/pages.php'), headers: const {'Cache-Control': 'no-cache'})
+          .timeout(_timeout);
+      if (res.statusCode != 200) throw Exception('pages ${res.statusCode}');
+      final decoded = jsonDecode(res.body);
+      if (decoded is! Map || decoded['success'] != true || decoded['pages'] is! List) {
+        throw Exception('pages: bad response');
       }
-      throw Exception("Failed to load homepage pages");
+      final tabs = (decoded['pages'] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      unawaited(_cache.cacheTabs(tabs));
+      return tabs;
+    } catch (e) {
+      debugPrint('Homepage tabs: $e');
+      final cached = await _cache.getCachedTabs();
+      if (cached.isNotEmpty) return cached;
+      rethrow;
     }
-
-    final Map<String, dynamic> decoded = jsonDecode(response.body);
-
-    if (decoded['success'] != true) {
-      if (cachedTabs != null) {
-        return cachedTabs;
-      }
-      throw Exception("API returned failure");
-    }
-
-    final List pages = decoded['pages'];
-
-    final apiTabs =
-        pages
-            .map<Map<String, dynamic>>((e) => Map<String, dynamic>.from(e))
-            .toList();
-
-    /// Generate version key from created_at and modified_at
-    final apiVersion = apiTabs
-        .map((e) => "${e['created_at']}_${e['modified_at']}")
-        .join('|');
-
-    if (cachedTabs != null) {
-      final cacheVersion = cachedTabs
-          .map((e) => "${e['created_at']}_${e['modified_at']}")
-          .join('|');
-
-      if (apiVersion == cacheVersion) {
-        debugPrint("Returning Cached Tabs");
-        return cachedTabs;
-      }
-    }
-
-    /// Cache new data
-    await getit<HomepageCachingService>().cacheTabs(apiTabs);
-    debugPrint("Returning API Tabs");
-    return apiTabs;
   }
 }

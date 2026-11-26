@@ -1,6 +1,5 @@
 import 'package:exotic/Test/HomepagesTesting/model/interactions/elements/exoticHomepageElement.dart';
 import 'package:exotic/Test/HomepagesTesting/model/interactions/providers/interaction_provider.dart';
-import 'package:exotic/data/blocs/homescreen/homepage/bloc/homepage_bloc.dart';
 import 'package:exotic/data/providers/categories_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,16 +14,6 @@ class CategoriesGrid extends StatefulWidget {
 }
 
 class _CategoriesGridState extends State<CategoriesGrid> {
-  @override
-  void initState() {
-    super.initState();
-    context.read<HomepageBloc>().add(
-      HomePageCategoriesFetchingEvent(
-        categories: context.read<CategoriesProvider>().categories,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -45,34 +34,17 @@ class _CategoriesGridState extends State<CategoriesGrid> {
           ),
         ),
 
-        BlocBuilder<HomepageBloc, HomepageState>(
-          buildWhen:
-              (previous, current) =>
-                  current is HomepageLoadingState ||
-                  current is HomePageCategoriesFetchedState ||
-                  current is HomepageErrorState,
-          builder: (context, state) {
-            /// Loading shimmer
-            if (state is HomepageLoadingState) {
-              return _buildShimmer();
-            }
-
-            if (state is HomePageCategoriesFetchedState) {
-              final categories = state.categories;
-
-              if (categories.isEmpty) {
-                return const Center(child: Text("No categories available"));
-              }
-
-              return _buildScrollableGrid(context, categories);
-            }
-
-            /// Error state
-            if (state is HomepageErrorState) {
-              return Center(child: Text("Error: ${state.errMsg}"));
-            }
-
-            return const SizedBox.shrink();
+        // Read straight from the categories provider: the grid no longer
+        // flickers whenever the homepage bloc emits for another section.
+        Builder(
+          builder: (context) {
+            final categories = context
+                .watch<CategoriesProvider>()
+                .categories
+                .where((e) => e.parentId == "0")
+                .toList();
+            if (categories.isEmpty) return _buildShimmer();
+            return _buildScrollableGrid(context, categories);
           },
         ),
       ],

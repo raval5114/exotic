@@ -1,3 +1,6 @@
+import 'package:exotic/data/domains/auth/auth.dart';
+import 'package:exotic/view/auth/updatePassword/update_password.dart';
+import 'package:exotic/core/api/api_client.dart';
 import 'dart:ui';
 
 import 'package:exotic/controllers/auth/Signup/src/textfield.dart';
@@ -135,8 +138,9 @@ class _SmssendingscreenComponentState extends State<SmssendingscreenComponent>
 
   Future<void> setEmailAndPasswordPrefs(String email, String password) async {
     final prefs = await SharedPreferences.getInstance();
-    prefs.setString('email', email);
-    prefs.setString('password', password);
+    await prefs.setString('email', email);
+    await prefs.remove('password'); // never keep the password on device
+    await SessionStore.commitPending();
   }
 
   @override
@@ -289,8 +293,14 @@ class _SmssendingscreenComponentState extends State<SmssendingscreenComponent>
         listener: (context, state) {
           if (state is AuthOTPVerifiedState) {
             _triggerSuccessAnimation();
+            final isLogin = AuthService.isLoginOtp;
             Future.delayed(const Duration(milliseconds: 800), () {
               if (!mounted) return;
+              if (!isLogin) {
+                // Forgot-password flow → choose a new password
+                context.pushReplacement('/dynamicRoute', extra: () => const UpdatePasswordScreen());
+                return;
+              }
               context.read<UserLoginProvider>().clearOtp();
               setEmailAndPasswordPrefs(
                 context.read<UserLoginProvider>().email,
@@ -299,6 +309,11 @@ class _SmssendingscreenComponentState extends State<SmssendingscreenComponent>
               context.read<UserLoginProvider>().clearCredentials();
               context.go('/home');
             });
+          } else if (state is AuthWrongOTPState) {
+            _triggerErrorAnimation();
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Incorrect OTP. Please check and try again.')),
+            );
           } else if (state is AuthErrorState) {
             _triggerErrorAnimation();
             ScaffoldMessenger.of(context).showSnackBar(

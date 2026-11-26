@@ -1,3 +1,4 @@
+import 'package:exotic/core/admin_links.dart';
 import 'dart:async';
 import 'package:exotic/Test/HomepagesTesting/model/bannertesting.dart';
 import 'package:exotic/Test/HomepagesTesting/model/interactions/elements/exoticHomepageElement.dart';
@@ -14,7 +15,11 @@ class BannerCarouselWidget extends StatefulWidget {
   final BannerContent? content;
   final List<MobileBannerItems>? banners;
   final String? tabName;
+
+  /// Banner height from the admin panel (0 = default).
+  final double height;
   const BannerCarouselWidget({
+    this.height = 0,
     super.key,
     this.title,
     this.content,
@@ -79,6 +84,7 @@ class _BannerCarouselWidgetState extends State<BannerCarouselWidget> {
   }
 
   void onTap(MobileBannerItems item) {
+    openAdminLink(context, item.url, title: widget.title ?? '');
     debugPrint("Banner tapped: $item \n Product url ${item.url}");
     context.read<InteractionTestProvider>().addInteraction(
       ExotichomepageElement(
@@ -104,7 +110,7 @@ class _BannerCarouselWidgetState extends State<BannerCarouselWidget> {
   Widget build(BuildContext context) {
     final items = _items;
 
-    double height = 160;
+    double height = widget.height > 0 ? widget.height.clamp(100, 420).toDouble() : 170;
     double width = double.infinity;
     if (widget.content != null && widget.content!.height != 'auto') {
       try {
@@ -116,10 +122,10 @@ class _BannerCarouselWidgetState extends State<BannerCarouselWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Banner Section Header (optional)
-        if (widget.title != null && widget.title!.isNotEmpty)
+        if (elementHeading(widget.title ?? '').isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: _SectionHeader(title: widget.title!),
+            child: _SectionHeader(title: elementHeading(widget.title!)),
           ),
 
         // Carousel container with rounded corners & shadow

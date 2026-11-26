@@ -48,6 +48,9 @@ class ExoticSliverBody extends StatelessWidget {
                 if (current is HomepageApiFetchedState) {
                   return current.slug == tab.slug;
                 }
+                if (current is HomepageTabErrorState) {
+                  return current.slug == tab.slug;
+                }
                 return false;
               },
               builder: (context, state) {
@@ -59,17 +62,43 @@ class ExoticSliverBody extends StatelessWidget {
                 if (state is HomepageApiFetchedState &&
                     state.slug == tab.slug) {
                   final Map<String, dynamic> pageData = state.data;
-                  return Pagecomponent(
-                    pageData: Pagemodel.fromJson(pageData),
-                    tabName: state.slug,
+                  return RefreshIndicator(
+                    color: const Color(0xFF7C3AED),
+                    onRefresh: () => _refresh(context, tab.slug),
+                    child: Pagecomponent(
+                      // New key whenever the admin content changes, so every
+                      // element rebuilds with the saved data.
+                      key: ValueKey(pageData.hashCode),
+                      pageData: Pagemodel.fromJson(pageData),
+                      tabName: state.slug,
+                    ),
                   );
                 }
 
-                return const SizedBox();
+                if (state is HomepageTabErrorState && state.slug == tab.slug) {
+                  return _TabError(
+                    message: state.message,
+                    onRetry: () => context.read<HomepageBloc>().add(
+                      HomepageApiFetcingEvent(Slug: tab.slug, force: true),
+                    ),
+                  );
+                }
+
+                return _buildShimmer();
               },
             );
           }).toList(),
     );
+  }
+
+  /// Pull-to-refresh: re-download this screen and wait until it is done.
+  Future<void> _refresh(BuildContext context, String slug) async {
+    final bloc = context.read<HomepageBloc>();
+    final done = bloc.stream
+        .firstWhere((s) => s is HomepageTabRefreshedState && s.slug == slug)
+        .timeout(const Duration(seconds: 25), onTimeout: () => HomepageTabRefreshedState(slug));
+    bloc.add(HomepageApiFetcingEvent(Slug: slug, force: true, silent: true));
+    await done;
   }
 
   Widget _buildShimmer() {
@@ -203,6 +232,48 @@ class ExoticSliverBody extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(borderRadius),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabError extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+  const _TabError({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: const BoxDecoration(color: Color(0xFFF3EEFF), shape: BoxShape.circle),
+              child: const Icon(Icons.wifi_off_rounded, color: Color(0xFF7C3AED), size: 32),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 14, color: Color(0xFF4B5563), height: 1.4),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF7C3AED),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+              ),
+              onPressed: onRetry,
+              child: const Text('Try again', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ],
         ),
       ),
     );

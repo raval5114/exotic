@@ -19,7 +19,13 @@ final class HomePageSectionFetchingEvent extends HomepageEvent {
 
 final class HomepageApiFetcingEvent extends HomepageEvent {
   final String Slug;
-  HomepageApiFetcingEvent({required this.Slug});
+
+  /// Skip the 15 s throttle (pull-to-refresh, app resume).
+  final bool force;
+
+  /// Don't re-emit the cached copy (background refresh of the visible tab).
+  final bool silent;
+  HomepageApiFetcingEvent({required this.Slug, this.force = false, this.silent = false});
 }
 
 final class HomepagePagesFetchingEvent extends HomepageEvent {}

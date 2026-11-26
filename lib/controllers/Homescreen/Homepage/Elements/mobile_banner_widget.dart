@@ -1,3 +1,4 @@
+import 'package:exotic/core/admin_links.dart';
 import 'package:exotic/Test/HomepagesTesting/model/interactions/elements/exoticHomepageElement.dart';
 import 'package:exotic/Test/HomepagesTesting/model/interactions/providers/interaction_provider.dart';
 import 'package:exotic/utils/image_formatter.dart';
@@ -28,9 +29,9 @@ class MobileSponsoredBannerWidget extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         /// Section Title
-        if (item.sectionTitle.isNotEmpty || element.title.isNotEmpty) ...[
+        if (item.sectionTitle.isNotEmpty || elementHeading(element.title).isNotEmpty) ...[
           Text(
-            item.sectionTitle.isNotEmpty ? item.sectionTitle : element.title,
+            item.sectionTitle.isNotEmpty ? item.sectionTitle : elementHeading(element.title),
             style: const TextStyle(
               fontFamily: 'Roboto',
               fontSize: 18,
@@ -50,7 +51,7 @@ class MobileSponsoredBannerWidget extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: () {
-                debugPrint("Sponsored Banner tapped");
+                openAdminLink(context, item.linkUrl, title: item.sectionTitle);
                 context.read<InteractionTestProvider>().addInteraction(
                   ExotichomepageElement(
                     createdAt: DateTime.now().toString(),

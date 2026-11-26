@@ -47,3 +47,16 @@ class HomepageApiFetchedState extends HomepageState {
 
   HomepageApiFetchedState({required this.slug, required this.data});
 }
+
+/// A tab could not be loaded and nothing is cached.
+class HomepageTabErrorState extends HomepageState {
+  final String slug;
+  final String message;
+  HomepageTabErrorState(this.slug, this.message);
+}
+
+/// A refresh of [slug] finished (changed or not) — ends pull-to-refresh.
+class HomepageTabRefreshedState extends HomepageState {
+  final String slug;
+  HomepageTabRefreshedState(this.slug);
+}

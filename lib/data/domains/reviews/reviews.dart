@@ -1,9 +1,10 @@
+import 'package:exotic/core/env.dart';
 import 'dart:convert';
 import 'package:exotic/data/repositories/reviews/reviews.dart';
 import 'package:http/http.dart' as http;
 
 class Reviews extends IReviewsRepo {
-  static const String _baseUrl = "https://xotic.in/api/reviews/";
+  static const String _baseUrl = "$kLegacyApi/reviews/";
   @override
   Future<Map<String, dynamic>> addReview(
     String customerId,
@@ -35,7 +36,7 @@ class Reviews extends IReviewsRepo {
     };
 
     final response = await http.post(
-      Uri.parse("https://xotic.in/api/reviews-mobile/create.php"),
+      Uri.parse("$kLegacyApi/reviews-mobile/create.php"),
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',

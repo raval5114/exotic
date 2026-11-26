@@ -1,9 +1,10 @@
+import 'package:exotic/core/env.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:exotic/data/repositories/productViewer/IProductViewerRepo.dart';
 
 class ProductViewerRepo extends IProductViewerRepo {
-  static const String baseUrl = "https://xotic.in/api";
+  static const String baseUrl = "$kLegacyApi";
 
   @override
   Future<Map<String, dynamic>> fetchProductDetails(String url) async {

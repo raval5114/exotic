@@ -1,6 +1,5 @@
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:exotic/controllers/products/productShellController.dart';
-import 'package:exotic/data/blocs/homescreen/homepage/bloc/homepage_bloc.dart';
 import 'package:exotic/data/blocs/products/bloc/fetch_products_bloc.dart';
 import 'package:exotic/data/blocs/products/bloc/fetch_products_event.dart';
 import 'package:flutter/material.dart';
@@ -37,18 +36,6 @@ class _HomePageItemShowingSectionState
   static const double itemWidth = 148;
   static const double itemHeight = 252;
   static const double itemSpacing = 10;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<HomepageBloc>().add(
-          HomePageSectionFetchingEvent(productsitmes: widget.itemList),
-        );
-      }
-    });
-  }
 
   double _calculateHeight() {
     final itemsToShowCount =
@@ -481,43 +468,29 @@ class _HomePageItemShowingSectionState
   Widget build(BuildContext context) {
     final itemsToShow = widget.itemList.take(widget.frontItemLength).toList();
 
-    return BlocConsumer<HomepageBloc, HomepageState>(
-      listener: (context, state) {},
-      builder: (context, state) {
-        final isLoading = state is HomepageLoadingState;
+    // Items arrive with the widget — render immediately (no fake loading).
+    final content = itemsToShow.isEmpty
+        ? SizedBox(
+            height: itemHeight,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: 3,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              separatorBuilder: (_, __) => const SizedBox(width: itemSpacing),
+              itemBuilder: (_, __) => _buildShimmerCard(),
+            ),
+          )
+        : widget.useCarousel
+            ? _buildCarousel(itemsToShow)
+            : SizedBox(height: _calculateHeight(), child: _buildItemGrid(itemsToShow));
 
-        final content =
-            isLoading
-                // Shimmer list
-                ? SizedBox(
-                  height: _calculateHeight(),
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: widget.frontItemLength,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    separatorBuilder:
-                        (_, __) => const SizedBox(width: itemSpacing),
-                    itemBuilder: (_, __) => _buildShimmerCard(),
-                  ),
-                )
-                : widget.useCarousel
-                // Carousel
-                ? _buildCarousel(itemsToShow)
-                // Horizontal grid
-                : SizedBox(
-                  height: _calculateHeight(),
-                  child: _buildItemGrid(itemsToShow),
-                );
-
-        return Container(
-          color: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [_buildSectionHeader(), content],
-          ),
-        );
-      },
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [_buildSectionHeader(), content],
+      ),
     );
   }
 }

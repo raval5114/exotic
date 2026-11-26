@@ -1,3 +1,4 @@
+import 'package:exotic/core/admin_links.dart';
 import 'package:exotic/Test/HomepagesTesting/model/interactions/elements/exoticHomepageElement.dart';
 import 'package:exotic/Test/HomepagesTesting/model/interactions/providers/interaction_provider.dart';
 import 'package:exotic/data/models/Homepage/elements/Items/mobile_featured_items.dart';
@@ -20,6 +21,7 @@ class FeaturedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
+        openAdminLink(context, item.url, title: item.title);
         context.read<InteractionTestProvider>().addInteraction(
           ExotichomepageElement(
             createdAt: DateTime.now().toString(),

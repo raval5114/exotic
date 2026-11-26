@@ -90,7 +90,14 @@ class _ExoticSliverAppBarState extends State<ExoticSliverAppBar> {
       final isLoggedIn = user != null && user.customerId != 0;
       if (!isLoggedIn) return;
 
-      final currentStatus = context.read<AddressBloc>().state.status;
+      final addressState = context.read<AddressBloc>().state;
+      final currentStatus = addressState.status;
+      // Addresses may already have been loaded (e.g. by the splash screen)
+      // before this listener existed — sync them into the provider now.
+      if (currentStatus == AddressStatus.loaded &&
+          context.read<AddressProvider>().addresses.isEmpty) {
+        context.read<AddressProvider>().setAddresses(addressState.addresses);
+      }
       // Only fire if we haven't already loaded (avoid duplicate fetch).
       if (currentStatus == AddressStatus.initial ||
           currentStatus == AddressStatus.error) {
@@ -383,6 +390,7 @@ class _ExoticSliverAppBarState extends State<ExoticSliverAppBar> {
                                                   ),
                                                 ),
                                                 const SizedBox(width: 5),
+                                                if (badgeText.isNotEmpty)
                                                 Container(
                                                   padding:
                                                       const EdgeInsets.symmetric(

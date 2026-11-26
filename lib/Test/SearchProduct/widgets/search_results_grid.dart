@@ -1,23 +1,27 @@
 import 'package:go_router/go_router.dart';
-import 'package:exotic/controllers/Products/productShellController.dart';
+import 'package:exotic/controllers/products/productShellController.dart';
 import 'package:exotic/data/blocs/products/bloc/fetch_products_bloc.dart';
 import 'package:exotic/data/blocs/products/bloc/fetch_products_event.dart';
 import 'package:exotic/view/widgets/searched_items_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:exotic/data/providers/search_product_provider.dart';
-import 'package:exotic/controllers/src/ad_blocks/widgets/ad_block.dart';
+import 'package:exotic/features/ads/sponsored_slot.dart';
 
 class SearchedItemsWidget extends StatelessWidget {
   final List<SearchedItems> items;
   final Filters? filters;
   final bool isLoading;
 
+  /// Search text, used to target sponsored results.
+  final String? keyword;
+
   const SearchedItemsWidget({
     Key? key,
     required this.items,
     this.filters,
     this.isLoading = false,
+    this.keyword,
   }) : super(key: key);
 
   @override
@@ -29,8 +33,7 @@ class SearchedItemsWidget extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Premium Sponsored Ad Block Placement for search keywords
-        const AdBlock(page: 'search', position: 'top', limit: 2),
+        SponsoredSlot(page: 'search', position: 'top', keyword: keyword, limit: 6),
         if (filters != null) _buildFilters(context),
         if (items.isEmpty)
           const Expanded(child: Center(child: Text('No products found.')))
@@ -83,11 +86,12 @@ class SearchedItemsWidget extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SliverToBoxAdapter(
-                      child: AdBlock(
+                    SliverToBoxAdapter(
+                      child: SponsoredSlot(
                         page: 'search',
                         position: 'middle',
-                        limit: 2,
+                        keyword: keyword,
+                        limit: 6,
                       ),
                     ),
                     SliverPadding(
@@ -111,8 +115,6 @@ class SearchedItemsWidget extends StatelessWidget {
               },
             ),
           ),
-        // Premium Sponsored Bottom Ad Placement
-        const AdBlock(page: 'search', position: 'bottom', limit: 2),
       ],
     );
   }

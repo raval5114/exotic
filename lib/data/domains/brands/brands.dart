@@ -1,3 +1,4 @@
+import 'package:exotic/core/env.dart';
 import 'dart:convert';
 
 import 'package:exotic/data/repositories/brands/brands.dart';
@@ -7,7 +8,7 @@ class BrandsServices extends IBrandsRepo {
   @override
   Future<List<Map<String, dynamic>>> fetchData() async {
     try {
-      final url = Uri.parse("https://xotic.in/api/fetch_products.php");
+      final url = Uri.parse("$kLegacyApi/fetch_products.php");
       final response = await http.get(
         url,
         headers: {

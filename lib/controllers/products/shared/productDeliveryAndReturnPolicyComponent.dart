@@ -34,25 +34,24 @@ class ProductDeliveryAndReturnPolicyComponent extends StatelessWidget {
   }
 
   List<Map<String, dynamic>> policies(ProductModel product) {
-    List<Map<String, dynamic>> policies = [];
-    if (product.pFreeShipping == "1") {
+    final policies = <Map<String, dynamic>>[];
+    final days = int.tryParse(product.pShippingDays ?? '');
+    final eta = days != null && days > 0 && days < 30 ? 'Usually delivered in $days–${days + 2} days' : null;
+    policies.add({
+      "icon": Icons.local_shipping,
+      "title": product.pFreeShipping == "1" ? "Free Delivery" : "Standard Delivery",
+      if (eta != null) "subtitle": eta,
+    });
+    if (product.pReturn == "1" || product.pReplace == "1") {
       policies.add({
-        "icon": Icons.local_shipping,
-        "title": "Free Delivery by",
-        "subtitle": product.pShippingDays ?? "",
+        "icon": Icons.assignment_return,
+        "title": product.pReturn == "1" ? "7 days easy return" : "7 days replacement",
       });
-    }
-    if (product.pRefundWithNonreturn == "1") {
-      policies.add({
-        "icon": Icons.restart_alt,
-        "title": "Return Policy Availiable",
-      });
+    } else {
+      policies.add({"icon": Icons.block, "title": "Not returnable"});
     }
     if (product.pCashOnDelivery == "1") {
-      policies.add({
-        "icon": Icons.money,
-        "title": "Cash on Delivery Available",
-      });
+      policies.add({"icon": Icons.money, "title": "Cash on Delivery available"});
     }
     return policies;
   }

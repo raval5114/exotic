@@ -1,3 +1,4 @@
+import 'package:exotic/core/api/api_client.dart';
 import 'package:exotic/Test/HomepagesTesting/model/interactions/providers/interaction_provider.dart';
 import 'package:exotic/data/blocs/address/bloc/address_bloc.dart';
 import 'package:exotic/data/blocs/address/bloc/address_event.dart';
@@ -52,6 +53,11 @@ class _ProfileScreenLogoutSectionState extends State<ProfileScreenLogoutSection>
 
   Future<void> _doLogout() async {
     setState(() => _isLoading = true);
+    // Revoke the login token on the server (best effort), then wipe locally.
+    try {
+      await ApiClient.instance.post('auth/logout.php');
+    } catch (_) {}
+    await SessionStore.clear();
     final prefs = await SharedPreferences.getInstance();
 
     await prefs.clear();

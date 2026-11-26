@@ -1,4 +1,5 @@
 import 'package:bloc/bloc.dart';
+import 'package:exotic/core/api/api_client.dart';
 import 'package:exotic/data/domains/auth/auth.dart';
 import 'package:exotic/data/domains/brands/brands.dart';
 import 'package:exotic/data/domains/homesrceen/categories/categories.dart';
@@ -25,25 +26,36 @@ class SplashScreenBloc extends Bloc<SplashScreenEvent, SplashScreenState> {
       try {
         _prefs = await SharedPreferences.getInstance();
 
-        String email = _prefs.getString('email') ?? "";
-        String password = _prefs.getString('password') ?? "";
-        debugPrint("email:${email}");
-        debugPrint("password:${password}");
-        
+        // 1) Preferred: saved login token → validate with the server
         Map<String, dynamic>? data;
-        if (email.isNotEmpty && password.isNotEmpty) {
+        final token = await SessionStore.token();
+        if (token != null && token.isNotEmpty) {
           try {
-            data = await auth.loginWithEmail(
-              email: email,
-              password: password,
-            );
-          } catch (e) {
-            debugPrint("Login failed during splash: $e");
-            data = {'status': 'failed'}; // Mock failure so we continue as guest
+            final me = await ApiClient.instance.get('auth/me.php');
+            data = {'status': 'success', 'user': (me['data'] as Map)['user']};
+          } on ApiException catch (e) {
+            if (e.isUnauthenticated) await SessionStore.clear();
+            debugPrint("Token check failed during splash: $e");
           }
-        } else {
-          data = {'status': 'failed'};
         }
+
+        // 2) Legacy installs: one-time migration from stored credentials
+        if (data == null) {
+          final email = _prefs.getString('email') ?? "";
+          final password = _prefs.getString('password') ?? "";
+          if (email.isNotEmpty && password.isNotEmpty) {
+            try {
+              data = await auth.loginWithEmail(email: email, password: password);
+              await SessionStore.saveToken(data?['token'] as String?);
+              if ((data?['token'] as String?)?.isNotEmpty == true) {
+                await _prefs.remove('password');
+              }
+            } catch (e) {
+              debugPrint("Login failed during splash: $e");
+            }
+          }
+        }
+        data ??= {'status': 'failed'};
 
         //fetching categories
         final rawData = await getit<CategoriesRepo>().getCategories();

@@ -1,11 +1,18 @@
 import 'dart:async';
 
 import 'package:exotic/controllers/Homescreen/Cart/shared/src/cartTile.dart';
+import 'package:exotic/core/nav.dart';
+import 'package:exotic/core/ui/xui.dart';
 import 'package:exotic/data/blocs/cart/bloc/cart_bloc.dart';
+import 'package:exotic/data/blocs/wishList/bloc/wishlist_bloc.dart';
+import 'package:exotic/data/blocs/wishList/bloc/wishlist_event.dart';
 import 'package:exotic/data/models/cart.dart';
 import 'package:exotic/data/providers/cart_provider.dart';
+import 'package:exotic/data/providers/user_provider.dart';
+import 'package:exotic/features/checkout/checkout_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 class CartItemBuilder extends StatefulWidget {
   const CartItemBuilder({super.key});
@@ -15,127 +22,142 @@ class CartItemBuilder extends StatefulWidget {
 }
 
 class _CartItemBuilderState extends State<CartItemBuilder> {
-  // =========================
-  // DEBOUNCE HANDLER
-  // =========================
-  Timer? _debounceTimer;
-
-  static const Duration _debounceDuration = Duration(milliseconds: 500);
-
-  void _debounce(VoidCallback action) {
-    _debounceTimer?.cancel();
-    _debounceTimer = Timer(_debounceDuration, action);
-  }
+  // One debounce timer per cart line so quick taps on different items don't cancel each other.
+  final Map<int, Timer> _timers = {};
+  final Map<int, int> _pendingDelta = {};
 
   @override
   void dispose() {
-    _debounceTimer?.cancel();
+    for (final t in _timers.values) {
+      t.cancel();
+    }
     super.dispose();
   }
 
-  // =========================
-  // EVENT HANDLERS
-  // =========================
-
-  void onRemove(String cartId) {
-    context.read<CartBloc>().add(CartDeletingEvent(cartid: cartId));
-  }
-
-  void onAdd(int cartId) {
-    // Optimistic UI update
-    context.read<CartProvider>().addQuantity(cartId);
-
-    _debounce(() {
-      context.read<CartBloc>().add(
-        CartUpdateEvent(cartid: cartId.toString(), action: ActionType.increase),
-      );
+  void _queueQty(int cartId, int delta) {
+    _pendingDelta[cartId] = (_pendingDelta[cartId] ?? 0) + delta;
+    _timers[cartId]?.cancel();
+    _timers[cartId] = Timer(const Duration(milliseconds: 450), () {
+      final d = _pendingDelta.remove(cartId) ?? 0;
+      if (d == 0 || !mounted) return;
+      final action = d > 0 ? ActionType.increase : ActionType.decrease;
+      for (var i = 0; i < d.abs(); i++) {
+        context.read<CartBloc>().add(CartUpdateEvent(cartid: '$cartId', action: action));
+      }
     });
   }
 
-  void onMinus(int cartId) {
-    // Prevent negative quantity
-    final product = context.read<CartProvider>().cartProducts.firstWhere(
-      (e) => e.cartId == cartId,
+  void _onAdd(Cart c) {
+    if (c.quantity >= 10) {
+      xToast(context, 'You can buy up to 10 units of this item');
+      return;
+    }
+    context.read<CartProvider>().addQuantity(c.cartId);
+    _queueQty(c.cartId, 1);
+  }
+
+  void _onMinus(Cart c) {
+    if (c.quantity <= 1) return;
+    context.read<CartProvider>().minusQuantity(c.cartId);
+    _queueQty(c.cartId, -1);
+  }
+
+  Future<void> _onRemove(Cart c) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(XSpace.xl, XSpace.xl, XSpace.xl, XSpace.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Remove item',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: XColors.text)),
+              const SizedBox(height: 6),
+              const Text('Are you sure you want to remove this item from your cart?',
+                  style: TextStyle(fontSize: 13, color: XColors.muted, height: 1.4)),
+              const SizedBox(height: XSpace.xl),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(sheet, 'save'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: XColors.text,
+                          side: const BorderSide(color: XColors.border),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: const Text('Save for later', style: TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: XSpace.md),
+                  Expanded(
+                    child: XPrimaryButton(
+                      label: 'Remove',
+                      onPressed: () => Navigator.pop(sheet, 'remove'),
+                      height: 46,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
-
-    if (product.quantity <= 1) return;
-
-    // Optimistic UI update
-    context.read<CartProvider>().minusQuantity(cartId);
-
-    _debounce(() {
-      context.read<CartBloc>().add(
-        CartUpdateEvent(cartid: cartId.toString(), action: ActionType.decrease),
-      );
-    });
+    if (!mounted || choice == null) return;
+    if (choice == 'save') {
+      _onSaveForLater(c);
+    } else {
+      context.read<CartBloc>().add(CartDeletingEvent(cartid: '${c.cartId}'));
+    }
   }
 
-  void buyThisNow(Cart product) {
-    // TODO
+  void _onSaveForLater(Cart c) {
+    final user = context.read<UserProvider>().user;
+    if (user == null || user.customerId == 0) return;
+    context.read<WishlistBloc>().add(AddWishlistEvent(cid: user.customerId, pid: c.productId));
+    context.read<CartBloc>().add(CartDeletingEvent(cartid: '${c.cartId}'));
+    xToast(context, 'Moved to your wishlist');
   }
 
-  void saveForLater(Cart product) {
-    // TODO
+  void _onBuyNow(Cart c) {
+    context.push('/checkout', extra: CheckoutRequest.cart(cartIds: [c.cartId]));
   }
-
-  // =========================
-  // BLOC LISTENER
-  // =========================
 
   void _cartBlocListener(BuildContext context, CartState state) {
     if (state is CartErrorState) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Failed to update cart")));
+      xToast(context, 'Could not update your cart. Please try again.', error: true);
     }
   }
 
-  // =========================
-  // UI
-  // =========================
-
   @override
   Widget build(BuildContext context) {
-    final List<Cart> products = context.watch<CartProvider>().cartProducts;
-
-    if (products.isEmpty) {
-      return const Center(child: Text("No items available in cart"));
-    }
+    final products = context.watch<CartProvider>().cartProducts;
+    if (products.isEmpty) return const SizedBox.shrink();
 
     return BlocListener<CartBloc, CartState>(
       listener: _cartBlocListener,
-      child: ListView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: products.length,
-        itemBuilder: (context, index) {
-          final product = products[index];
-
-          return InkWell(
-            onTap: () {},
-            child: CartTile(
-              productName: product.name,
-              category: product.sku,
-              sellerName: 'Exotic Seller',
-              itemsForOff: 0,
-              priceForOff: 0,
-              discount: product.discount,
-              discountedPrice: product.finalPrice,
-              intialPrice: product.mrp.toDouble(),
-              image: product.image,
-              quantity: product.quantity,
-              deliveryBy: DateTime.now(),
-              isFreeDelivery: product.freeShipping == 1,
-
-              // ---------- Actions ----------
-              onRemove: () => onRemove(product.cartId.toString()),
-              buyThisNow: () => buyThisNow(product),
-              saveForLater: () => saveForLater(product),
-              onAdd: () => onAdd(product.cartId),
-              onMinus: () => onMinus(product.cartId),
+      child: Column(
+        children: [
+          for (final p in products)
+            CartTile(
+              key: ValueKey(p.cartId),
+              item: p,
+              onTap: () => openProduct(context, p.productId),
+              onRemove: () => _onRemove(p),
+              onSaveForLater: () => _onSaveForLater(p),
+              onBuyNow: () => _onBuyNow(p),
+              onAdd: () => _onAdd(p),
+              onMinus: () => _onMinus(p),
             ),
-          );
-        },
+        ],
       ),
     );
   }

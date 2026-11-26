@@ -13,6 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 
 import 'package:exotic/data/providers/search_product_provider.dart';
+import 'package:exotic/core/ui/xui.dart';
 
 class SearchProductComponent extends StatefulWidget {
   const SearchProductComponent({super.key});
@@ -127,24 +128,54 @@ class _SearchProductComponentState extends State<SearchProductComponent> {
               return const Center(child: CircularProgressIndicator());
             }
 
-            if (provider.errorMessage != null) {
-              return Center(child: Text('Error: ${provider.errorMessage}'));
+            final typed = provider.query;
+            if (provider.errorMessage != null && typed.isEmpty) {
+              return XErrorView(
+                message: provider.errorMessage!,
+                onRetry: () => provider.fetchInitialData(),
+              );
             }
 
             final suggestions = provider.filteredSuggestions;
-            if (suggestions.isEmpty) {
-              return const Center(child: Text('No results found'));
+            if (suggestions.isEmpty && typed.isEmpty) {
+              return const XEmptyView(
+                icon: Icons.search_rounded,
+                title: 'Search Xotic',
+                subtitle: 'Find products, brands and categories',
+              );
             }
+
+            void openSearch() => context.push(
+                  "/ProductsViewer",
+                  extra: {
+                    "url": "/search_products.php?q=${Uri.encodeQueryComponent(typed)}",
+                    "title": typed,
+                  },
+                );
 
             return ListView.separated(
               physics: const BouncingScrollPhysics(),
-              itemCount: suggestions.length,
+              itemCount: suggestions.length + (typed.isNotEmpty ? 1 : 0),
               separatorBuilder:
                   (_, __) => Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Divider(height: 1, color: Colors.grey.shade100),
                   ),
               itemBuilder: (context, index) {
+                if (typed.isNotEmpty) {
+                  if (index == 0) {
+                    return ListTile(
+                      leading: const Icon(Icons.search_rounded, color: Color(0xFF7C3AED)),
+                      title: Text.rich(TextSpan(children: [
+                        const TextSpan(text: 'Search for '),
+                        TextSpan(text: '"$typed"', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ])),
+                      trailing: const Icon(Icons.north_west, size: 18, color: Colors.grey),
+                      onTap: openSearch,
+                    );
+                  }
+                  index -= 1;
+                }
                 final item = suggestions[index];
 
                 // Determine styling dynamically based on the suggestion type

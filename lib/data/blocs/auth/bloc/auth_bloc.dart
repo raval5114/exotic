@@ -2,9 +2,7 @@ import 'dart:io';
 
 import 'package:bloc/bloc.dart';
 import 'package:exotic/data/domains/auth/auth.dart';
-import 'package:exotic/data/providers/user_login_provider.dart';
 import 'package:exotic/utils/exception.dart';
-import 'package:exotic/utils/injection.dart';
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 
@@ -73,8 +71,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthOTPSentInternalEvent>((event, emit) async {
       emit(AuthLoadingState());
       try {
-        //int otp = await auth.sendOtpEmail(event.email);
-        int otp = await auth.sendOtpSms(event.mobileno);
+        // Server sends the OTP to the phone linked to this account.
+        int otp = await auth.sendOtpSms(
+          event.email.trim().isNotEmpty ? event.email : event.mobileno,
+        );
         // getit<UserLoginProvider>().loadOtp();
         debugPrint("OtpSended");
         emit(AuthOTPSentState(otp: otp));
@@ -87,7 +87,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       emit(AuthLoadingState());
       try {
         int otp = await auth.sendOtpEmail(event.email);
-        await getit<UserLoginProvider>().setOtp(otp);
         debugPrint("OtpSended");
         emit(AuthOTPSentState(otp: otp));
       } catch (e) {
@@ -99,22 +98,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       emit(AuthLoadingState());
 
       try {
-        final provider = getit<UserLoginProvider>();
-
-        // Optional: validate OTP input length
         if (event.smsCode < 1000 || event.smsCode > 9999) {
           emit(AuthErrorState(message: "OTP must be 4 digits"));
           return;
         }
-
-        final isValid = provider.verifyOtp(event.smsCode);
-
+        final isValid = await auth.verifyOtp('${event.smsCode}');
         if (isValid) {
-          debugPrint("OTP Verified");
           emit(AuthOTPVerifiedState());
-          await provider.clearOtp(); // Clear OTP after successful verification
         } else {
-          debugPrint("Invalid OTP");
           emit(AuthWrongOTPState());
         }
       } catch (e) {

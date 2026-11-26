@@ -1,3 +1,4 @@
+import 'package:exotic/core/ui/xui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exotic/controllers/wishlist/wishlist.dart';
 import 'package:flutter/material.dart';
@@ -8,16 +9,16 @@ class WishlistScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.secondary,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.pop(),
-        ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 20.0),
-            child: Icon(Icons.shopping_cart, color: Colors.white),
+      backgroundColor: Colors.white,
+      appBar: xAppBar(
+        context,
+        title: 'My Wishlist',
+        onBack: () => context.canPop() ? context.pop() : context.go('/home'),
+        actions: [
+          IconButton(
+            tooltip: 'Cart',
+            icon: const Icon(Icons.shopping_cart_outlined, color: XColors.text),
+            onPressed: () => context.go('/cart'),
           ),
         ],
       ),

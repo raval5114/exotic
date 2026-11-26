@@ -10,9 +10,9 @@ void showCustomAlertBox({
   AlertType type = AlertType.error,
   required VoidCallback onOkay,
 }) {
-  late Color bgColor;
-  late Color iconColor;
-  late IconData icon;
+  Color bgColor = Colors.red.shade50;
+  Color iconColor = Colors.red;
+  IconData icon = Icons.error_outline;
 
   switch (type) {
     case AlertType.success:
@@ -28,9 +28,6 @@ void showCustomAlertBox({
       break;
 
     case AlertType.error:
-      break;
-
-    default:
       bgColor = Colors.red.shade50;
       iconColor = Colors.red;
       icon = Icons.error_outline;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:exotic/view/widgets/searched_items_widget.dart';
 import 'package:flutter/material.dart';
 import '../../Test/SearchProduct/models/search_product_model.dart';
@@ -28,7 +30,7 @@ class SearchProductProvider extends ChangeNotifier {
       _allData = SearchProductResponse.fromJson(responseData);
       _filteredSuggestions = _allData?.suggestions ?? [];
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -40,24 +42,50 @@ class SearchProductProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void searchLocal(String query) {
-    if (_allData == null || _allData!.suggestions == null) return;
+  Timer? _debounce;
+  int _seq = 0;
+  String _query = '';
+  String get query => _query;
 
-    if (query.trim().isEmpty) {
-      _filteredSuggestions = _allData!.suggestions ?? [];
+  /// Filters what is already loaded at once, then asks the server for
+  /// matches of the typed text (products, categories, brands).
+  void searchLocal(String query) {
+    _query = query.trim();
+    _debounce?.cancel();
+    if (_allData == null && _query.isEmpty) return;
+
+    if (_query.isEmpty) {
+      _filteredSuggestions = _allData?.suggestions ?? [];
+      _errorMessage = null;
       notifyListeners();
       return;
     }
 
-    final queryLower = query.toLowerCase();
-
-    _filteredSuggestions =
-        _allData!.suggestions!.where((item) {
-          final title = item.title?.toLowerCase() ?? '';
-          return title.contains(queryLower);
-        }).toList();
-
+    final queryLower = _query.toLowerCase();
+    _filteredSuggestions = (_allData?.suggestions ?? [])
+        .where((item) => (item.title?.toLowerCase() ?? '').contains(queryLower))
+        .toList();
     notifyListeners();
+
+    _debounce = Timer(const Duration(milliseconds: 300), () async {
+      final seq = ++_seq;
+      try {
+        final data = await _searchService.searchProduct(_query);
+        if (seq != _seq) return;
+        _filteredSuggestions = SearchProductResponse.fromJson(data).suggestions ?? [];
+        _errorMessage = null;
+      } catch (e) {
+        if (seq != _seq) return;
+        // keep the local matches; the "Search for …" row still works
+      }
+      notifyListeners();
+    });
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
   }
 
   void clearSearch() {

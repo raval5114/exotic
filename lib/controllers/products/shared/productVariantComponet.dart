@@ -19,7 +19,8 @@ class ProductVariantComponent extends StatelessWidget {
 
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -42,7 +43,8 @@ class ProductVariantComponent extends StatelessWidget {
               itemBuilder: (context, index) {
                 final variant = variants[index];
                 final isSelected = selectedIndex == index;
-                final isEnabled = variant.pvStatus == "1";
+                // pv_status "0" = active, "1" = switched off
+                final isEnabled = variant.pvStatus != "1";
 
                 return Padding(
                   padding: const EdgeInsets.only(right: 12),
@@ -62,7 +64,7 @@ class ProductVariantComponent extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color:
-                              isSelected ? Colors.blue : Colors.grey.shade300,
+                              isSelected ? const Color(0xFF7C3AED) : Colors.grey.shade300,
                           width: isSelected ? 2 : 1,
                         ),
                         color: isEnabled ? Colors.white : Colors.grey.shade100,

@@ -2,14 +2,15 @@ import 'package:exotic/controllers/Homescreen/Cart/shared/cartBottomNavbarCompon
 import 'package:exotic/controllers/Homescreen/Cart/shared/cartItemBuilder.dart';
 import 'package:exotic/controllers/Homescreen/Cart/shared/cartItemsDetails.dart';
 import 'package:exotic/controllers/Homescreen/widgets/homepageItemShowingSection.dart';
-import 'package:exotic/controllers/src/appbar.dart';
+import 'package:exotic/core/ui/xui.dart';
+import 'package:exotic/data/providers/address_provider.dart';
 import 'package:exotic/data/blocs/cart/bloc/cart_bloc.dart';
 import 'package:exotic/data/models/Interaction/interactions.dart';
 import 'package:exotic/data/models/cart.dart';
 import 'package:exotic/data/providers/cart_provider.dart';
 import 'package:exotic/data/providers/interaction_provider.dart';
 import 'package:exotic/data/providers/user_provider.dart';
-import 'package:exotic/controllers/src/ad_blocks/widgets/ad_block.dart';
+import 'package:exotic/features/ads/sponsored_slot.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -37,62 +38,12 @@ class _CartComponentState extends State<CartComponent> {
   }
 
   Widget emptyCartWidget({required VoidCallback onShopNow}) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(14.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const AnimatedEmptyCartIcon(),
-            const SizedBox(height: 32),
-            const Text(
-              "Your Cart is Empty",
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF2D2D2D),
-                letterSpacing: 0.5,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              "Looks like you haven't added anything to your cart yet.\nExplore our amazing products and shop now!",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey,
-                fontWeight: FontWeight.w500,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: onShopNow,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF9747FF),
-                foregroundColor: Colors.white,
-                elevation: 6,
-                shadowColor: const Color(0xFF9747FF).withOpacity(0.4),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 34,
-                  vertical: 14,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
-              ),
-              child: const Text(
-                "Explore Products",
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return XEmptyView(
+      icon: Icons.shopping_cart_outlined,
+      title: 'Your cart is empty',
+      subtitle: 'Add items you love to your cart and buy them whenever you are ready.',
+      actionLabel: 'Shop now',
+      onAction: onShopNow,
     );
   }
 
@@ -170,14 +121,8 @@ class _CartComponentState extends State<CartComponent> {
                 (data['data']['summary']['grand_total'] as num?)?.toDouble() ??
                 0.0,
           );
-          print("done");
         }
         if (state is CartDeletationSuccessState) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text("Item deleted from cart successfully"),
-            ),
-          );
           context.read<CartProvider>().removeCart(state.CartId);
         }
       },
@@ -195,56 +140,66 @@ class _CartComponentState extends State<CartComponent> {
             },
           );
         } else {
-          bodyContent = SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-              child: Column(
-                children: [
-                  // Dynamic Top Ad Placement
-                  const AdBlock(page: 'cart', position: 'top', limit: 2),
-                  const SizedBox(height: 12),
-
-                  CartItemBuilder(),
-                  const SizedBox(height: 12),
-
-                  // Dynamic Middle Ad Placement
-                  const AdBlock(page: 'cart', position: 'middle', limit: 2),
-                  const SizedBox(height: 12),
-
-                  CartPriceingComponent(),
-                  const SizedBox(height: 12),
-
+          bodyContent = RefreshIndicator(
+            color: XColors.primary,
+            onRefresh: () async {
+              context.read<CartBloc>().add(CartFetchingEvent(cid: cid!));
+            },
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: XSpace.lg),
+              children: [
+                const _DeliverToStrip(),
+                const SponsoredSlot(page: 'cart', position: 'top', limit: 6),
+                const CartItemBuilder(),
+                const SponsoredSlot(page: 'cart', position: 'middle', limit: 6),
+                const CartPriceingComponent(),
+                if (recentItems.isNotEmpty)
                   Container(
                     color: Colors.white,
-                    margin: const EdgeInsets.only(bottom: 2),
+                    margin: const EdgeInsets.only(bottom: XSpace.sm),
                     child: HomePageItemShowingSection(
                       title: 'Recently Viewed',
                       itemList: recentItems,
                       frontItemLength: recentItems.length.clamp(1, 10),
                       rows: 1,
-                      redirectTo:
-                          () => context.push(
-                            '/productGrid',
-                            extra: {
-                              "title": "Recently Viewed",
-                              "items": recentItems,
-                            },
-                          ),
+                      redirectTo: () => context.push(
+                        '/productGrid',
+                        extra: {"title": "Recently Viewed", "items": recentItems},
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-
-                  // Dynamic Bottom Ad Placement
-                  const AdBlock(page: 'cart', position: 'bottom', limit: 2),
-                ],
-              ),
+                const SponsoredSlot(page: 'cart', position: 'bottom', limit: 6),
+                const _SafetyNote(),
+              ],
             ),
           );
         }
 
+        final count = context.watch<CartProvider>().totalQuantity;
         return Scaffold(
-          appBar: ExoticAppBar(),
-          backgroundColor: Colors.grey.shade50,
+          appBar: AppBar(
+            automaticallyImplyLeading: false,
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.white,
+            elevation: 0,
+            scrolledUnderElevation: 0.5,
+            title: Text(
+              count > 0 ? 'My Cart ($count)' : 'My Cart',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: XColors.text),
+            ),
+            actions: [
+              IconButton(
+                tooltip: 'Wishlist',
+                icon: const Icon(Icons.favorite_border_rounded, color: XColors.text),
+                onPressed: () => context.push('/wishlist'),
+              ),
+            ],
+            bottom: const PreferredSize(
+              preferredSize: Size.fromHeight(1),
+              child: Divider(height: 1, thickness: 1, color: XColors.divider),
+            ),
+          ),
+          backgroundColor: XColors.bg,
           body: bodyContent,
           bottomNavigationBar:
               context.watch<CartProvider>().cartProducts.isNotEmpty
@@ -315,6 +270,76 @@ class _AnimatedEmptyCartIconState extends State<AnimatedEmptyCartIcon>
           ),
         );
       },
+    );
+  }
+}
+
+
+/// "Deliver to" strip (Flipkart style) — shows the default address.
+class _DeliverToStrip extends StatelessWidget {
+  const _DeliverToStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.watch<AddressProvider>().defaultAddress;
+    return Container(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: XSpace.sm),
+      padding: const EdgeInsets.fromLTRB(XSpace.lg, XSpace.md, XSpace.md, XSpace.md),
+      child: Row(
+        children: [
+          const Icon(Icons.location_on_outlined, size: 20, color: XColors.primary),
+          const SizedBox(width: XSpace.sm),
+          Expanded(
+            child: a == null
+                ? const Text('Add a delivery address at checkout',
+                    style: TextStyle(fontSize: 13, color: XColors.textBody))
+                : Text.rich(
+                    TextSpan(children: [
+                      const TextSpan(text: 'Deliver to: ', style: TextStyle(color: XColors.muted)),
+                      TextSpan(
+                        text: '${a.caName ?? ''}, ${a.caPincode ?? ''}',
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: XColors.text),
+                      ),
+                      TextSpan(
+                        text: '  ${[a.caLocality, a.caCity].where((e) => (e ?? '').isNotEmpty).join(', ')}',
+                        style: const TextStyle(color: XColors.muted),
+                      ),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+          ),
+          TextButton(
+            onPressed: () => context.push('/viewAddress'),
+            style: TextButton.styleFrom(foregroundColor: XColors.primary, minimumSize: const Size(0, 32)),
+            child: const Text('Change', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SafetyNote extends StatelessWidget {
+  const _SafetyNote();
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: XSpace.xl, vertical: XSpace.lg),
+      child: Row(
+        children: [
+          Icon(Icons.verified_user_outlined, color: XColors.muted, size: 24),
+          SizedBox(width: XSpace.md),
+          Expanded(
+            child: Text(
+              'Safe and secure payments. Easy returns. 100% authentic products.',
+              style: TextStyle(fontSize: 12, color: XColors.muted, height: 1.35),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

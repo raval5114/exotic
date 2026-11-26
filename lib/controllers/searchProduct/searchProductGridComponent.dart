@@ -50,6 +50,7 @@ class _SearchProductGridComponentState
                   items: provider.filteredProductItems,
                   filters: provider.searchedItemsList.filters,
                   isLoading: provider.isLoading,
+                  keyword: state.searchedProductData['query']?.toString(),
                 );
               },
             );

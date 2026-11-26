@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:exotic/controllers/Homescreen/Homepage/src/sliver_app_bar.dart';
 import 'package:exotic/controllers/Homescreen/Homepage/src/sliver_body.dart';
 import 'package:exotic/data/blocs/homescreen/homepage/bloc/homepage_bloc.dart';
@@ -14,13 +16,42 @@ class ExoticHomeContent extends StatefulWidget {
 }
 
 class _ExoticHomeContentState extends State<ExoticHomeContent>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   TabController? _controller;
+  Timer? _poll;
+
+  /// While the home screen is open, check the admin-managed screens this often.
+  static const _pollEvery = Duration(seconds: 45);
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     context.read<HomepageBloc>().add(HomepagePagesFetchingEvent());
+    _poll = Timer.periodic(_pollEvery, (_) => _refreshVisible());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // Back in the app → pick up anything saved in the admin panel meanwhile.
+      context.read<HomepageBloc>().add(HomepagePagesFetchingEvent());
+      _refreshVisible(force: true);
+      _poll ??= Timer.periodic(_pollEvery, (_) => _refreshVisible());
+    } else if (state == AppLifecycleState.paused) {
+      _poll?.cancel();
+      _poll = null;
+    }
+  }
+
+  void _refreshVisible({bool force = false}) {
+    if (!mounted) return;
+    final tabs = context.read<HomepageProvider>().tabs;
+    final i = _controller?.index ?? 0;
+    if (tabs.isEmpty || i >= tabs.length) return;
+    context.read<HomepageBloc>().add(
+      HomepageApiFetcingEvent(Slug: tabs[i].slug, force: force, silent: true),
+    );
   }
 
   void _initController(int length, List tabs) {
@@ -39,7 +70,6 @@ class _ExoticHomeContentState extends State<ExoticHomeContent>
           HomepageApiFetcingEvent(Slug: provider.tabs[index].slug),
         );
 
-        print("API fired for $index");
       }
     });
 
@@ -73,8 +103,6 @@ class _ExoticHomeContentState extends State<ExoticHomeContent>
   Widget _buildContent() {
     final tabs = context.watch<HomepageProvider>().tabs;
 
-    print("Tabs length: ${tabs.length}");
-
     if (tabs.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -93,6 +121,8 @@ class _ExoticHomeContentState extends State<ExoticHomeContent>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _poll?.cancel();
     _controller?.dispose();
     super.dispose();
   }

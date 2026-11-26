@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'package:exotic/controllers/ProductViewer/src/ProductViewerCard.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exotic/view/widgets/searched_items_widget.dart';
@@ -8,19 +7,28 @@ import 'package:provider/provider.dart';
 import 'package:exotic/data/providers/search_product_provider.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:exotic/data/blocs/cart/bloc/cart_bloc.dart';
-import 'package:exotic/controllers/src/ad_blocks/widgets/ad_block.dart';
+import 'package:exotic/features/ads/sponsored_slot.dart';
 
 class ProductViewerItemsWidget extends StatelessWidget {
   final List<SearchedItems> items;
   final Filters? filters;
   final bool isLoading;
 
+  /// The listing request, e.g. `/search_products.php?q=shoes` or
+  /// `?category_id=12` — used to target sponsored rows.
+  final String? sourceUrl;
+
   const ProductViewerItemsWidget({
     Key? key,
     required this.items,
     this.filters,
     this.isLoading = false,
+    this.sourceUrl,
   }) : super(key: key);
+
+  /// One sponsored row after every [_adEvery] products, at most [_adPositions].
+  static const _adEvery = 8;
+  static const _adPositions = ['top', 'middle', 'bottom'];
 
   @override
   Widget build(BuildContext context) {
@@ -110,37 +118,27 @@ class ProductViewerItemsWidget extends StatelessWidget {
     );
   }
 
-  /// Builds a [CustomScrollView] that mixes product grid chunks with full-width
-  /// [AdBlock] widgets injected every 15–20 items (randomised per chunk).
+  /// Builds a [CustomScrollView] of product grid chunks with a full-width
+  /// sponsored row after every [_adEvery] products (max 3 per list).
+  /// Layout is deterministic, so rebuilds never move or refetch ads.
   Widget _buildGridWithAds(
     BuildContext context,
     List<SearchedItems> items,
     double childAspectRatio,
   ) {
-    final random = Random();
-
-    // Randomised ad positions to cycle through for visual variety
-    const adPositions = ['middle', 'bottom', 'sidebar'];
-    int positionIndex = random.nextInt(adPositions.length);
-
+    final ctx = _AdContext.fromUrl(sourceUrl);
     final slivers = <Widget>[];
-    int cursor = 0;
+    var cursor = 0;
+    var adIndex = 0;
 
     while (cursor < items.length) {
-      // Random chunk size between 15 and 20 (inclusive)
-      final chunkSize = 5 + random.nextInt(6); // 15..20
-      final end = (cursor + chunkSize).clamp(0, items.length);
+      final takeAll = adIndex >= _adPositions.length;
+      final end = takeAll ? items.length : (cursor + _adEvery).clamp(0, items.length);
       final chunk = items.sublist(cursor, end);
 
-      // ── Product grid sliver ──────────────────────────────────────────────
       slivers.add(
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(
-            12,
-            cursor == 0 ? 12 : 0, // only top-pad the very first chunk
-            12,
-            12,
-          ),
+          padding: EdgeInsets.fromLTRB(12, cursor == 0 ? 12 : 0, 12, 12),
           sliver: SliverGrid(
             delegate: SliverChildBuilderDelegate(
               (context, index) => _buildProductCard(chunk[index], context),
@@ -155,17 +153,24 @@ class ProductViewerItemsWidget extends StatelessWidget {
           ),
         ),
       );
-
       cursor = end;
 
-      // ── Ad block sliver (only between chunks, not after the last one) ────
-      if (cursor < items.length) {
-        final position = adPositions[positionIndex % adPositions.length];
-        positionIndex++;
-
+      if (cursor < items.length && adIndex < _adPositions.length) {
+        final position = _adPositions[adIndex++];
         slivers.add(
           SliverToBoxAdapter(
-            child: AdBlock(page: 'product', position: position, limit: 4),
+            key: ValueKey('sponsored-${ctx.page}-$position'),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: SponsoredSlot(
+                page: ctx.page,
+                position: position,
+                categoryId: ctx.categoryId,
+                keyword: ctx.keyword,
+                limit: 6,
+                margin: EdgeInsets.zero,
+              ),
+            ),
           ),
         );
       }
@@ -323,5 +328,28 @@ class ProductViewerItemsWidget extends StatelessWidget {
 
   Widget _buildProductCard(SearchedItems item, BuildContext context) {
     return ProductViewerCard(item: item);
+  }
+}
+
+/// Targeting for sponsored rows, read from the listing url.
+class _AdContext {
+  final int? categoryId;
+  final String? keyword;
+
+  const _AdContext({this.categoryId, this.keyword});
+
+  /// The ads server's page for product listings and search results.
+  String get page => 'search';
+
+  factory _AdContext.fromUrl(String? url) {
+    final uri = Uri.tryParse((url ?? '').trim());
+    if (uri == null) return const _AdContext();
+    final qp = uri.queryParameters;
+    final cat = int.tryParse(qp['category_id'] ?? '') ?? 0;
+    final q = (qp['q'] ?? qp['keyword'] ?? qp['brand'] ?? '').trim();
+    return _AdContext(
+      categoryId: cat > 0 ? cat : null,
+      keyword: q.isEmpty ? null : q,
+    );
   }
 }

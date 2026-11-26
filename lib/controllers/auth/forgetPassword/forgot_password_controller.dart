@@ -1,3 +1,4 @@
+import 'package:exotic/core/api/api_client.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exotic/view/auth/forgotPassword/SmsSendingScreen.dart';
 import 'package:exotic/view/auth/forgotPassword/email_sending_screen.dart';
@@ -15,6 +16,13 @@ class ForgetPasswordComponent extends StatefulWidget {
 
 class _ForgetPasswordComponentState extends State<ForgetPasswordComponent> {
   String _selectedOption = 'SMS';
+
+  @override
+  void initState() {
+    super.initState();
+    // Forgot-password must never piggy-back on an unfinished login.
+    SessionStore.setPending(null);
+  }
 
   void _onOptionSelected(String option) {
     setState(() {

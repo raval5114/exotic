@@ -1,3 +1,4 @@
+import 'package:exotic/core/admin_links.dart';
 import 'package:exotic/Test/HomepagesTesting/model/interactions/elements/exoticHomepageElement.dart';
 import 'package:exotic/Test/HomepagesTesting/model/interactions/providers/interaction_provider.dart';
 import 'package:exotic/data/models/Homepage/elements/configs/mobile_charm_slider_config.dart';
@@ -37,7 +38,7 @@ class CharmCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: () {
-          debugPrint("Charm item tapped: ${item.title}");
+          openAdminLink(context, _linkOf(item), title: title);
           context.read<InteractionTestProvider>().addInteraction(
             ExotichomepageElement(
               createdAt: DateTime.now().toString(),
@@ -212,5 +213,15 @@ class CharmCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Charm items come in a couple of shapes; read `url` when present.
+String? _linkOf(dynamic item) {
+  try {
+    final v = item.url;
+    return v is String ? v : null;
+  } catch (_) {
+    return null;
   }
 }

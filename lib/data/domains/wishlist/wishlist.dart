@@ -1,10 +1,12 @@
+import 'package:exotic/core/api/api_client.dart';
+import 'package:exotic/core/env.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:exotic/data/repositories/wishlist/wishlist.dart';
 import 'package:http/http.dart' as http;
 
 class WishlistService implements WishlistRepo {
-  static const String _baseUrl = 'https://xotic.in/api/wishlist';
+  static const String _baseUrl = '$kLegacyApi/wishlist';
 
   @override
   Future<Map<String, dynamic>> fetchWishlist(int cid) async {
@@ -14,6 +16,8 @@ class WishlistService implements WishlistRepo {
     );
 
     request.fields['c_id'] = cid.toString();
+
+    request.headers.addAll(await SessionStore.authHeaders());
 
     final response = await request.send();
     final responseBody = await response.stream.bytesToString();
@@ -37,7 +41,11 @@ class WishlistService implements WishlistRepo {
       final uri = Uri.parse('$_baseUrl/wishlist_add.php');
 
       final response = await http
-          .post(uri, body: {'c_id': cid.toString(), 'p_id': pid.toString()})
+          .post(
+            uri,
+            headers: await SessionStore.authHeaders(),
+            body: {'c_id': cid.toString(), 'p_id': pid.toString()},
+          )
           .timeout(const Duration(seconds: 10));
 
       if (response.statusCode != 200) {
@@ -71,6 +79,8 @@ class WishlistService implements WishlistRepo {
       );
 
       request.fields['wishlist_id'] = wishlistId.toString();
+
+      request.headers.addAll(await SessionStore.authHeaders());
 
       final response = await request.send();
 

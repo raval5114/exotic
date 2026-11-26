@@ -3,7 +3,7 @@ import 'package:exotic/Test/HomepagesTesting/model/interactions/providers/intera
 import 'package:exotic/data/models/Interaction/interactions.dart';
 import 'package:exotic/data/providers/interaction_provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:exotic/controllers/Products/productShellController.dart';
+import 'package:exotic/controllers/products/productShellController.dart';
 import 'package:exotic/data/blocs/products/bloc/fetch_products_bloc.dart';
 import 'package:exotic/data/blocs/products/bloc/fetch_products_event.dart';
 import 'package:exotic/data/models/Homepage/elements/Items/ProductItem.dart';

@@ -1,10 +1,10 @@
+import 'package:exotic/core/nav.dart';
+import 'package:exotic/features/help/content_screens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exotic/controllers/Homescreen/EditProfile/editProfile.dart';
 import 'package:exotic/data/blocs/auth/bloc/auth_bloc.dart';
-import 'package:exotic/data/providers/user_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:provider/provider.dart';
 
 // ─── Brand tokens ─────────────────────────────────────────────────────────────
 const _kBrand = Color(0xFF7C3AED);
@@ -51,21 +51,6 @@ class ProfileScreenOptions extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Notifications ────────────────────────────────────────────────
-          _SectionGroup(
-            title: 'Notifications',
-            icon: Icons.notifications_rounded,
-            items: [
-              _OptionItem(
-                icon: Icons.campaign_rounded,
-                label: 'Latest Updates & Offers',
-                subtitle: 'Stay tuned for deals',
-                onTap: () {},
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-
           // ── Account Settings ─────────────────────────────────────────────
           _SectionGroup(
             title: 'Account Settings',
@@ -81,57 +66,6 @@ class ProfileScreenOptions extends StatelessWidget {
                       extra: () => EditProfile(),
                     ),
               ),
-              _OptionItem(
-                icon: Icons.credit_card_rounded,
-                label: 'Saved Cards & Gift Cards',
-                subtitle: 'Manage payment methods',
-                onTap: () {},
-              ),
-              _OptionItem(
-                icon: Icons.location_on_rounded,
-                label: 'Saved Addresses',
-                subtitle: 'View & edit delivery addresses',
-                onTap: () => context.push('/viewAddress'),
-              ),
-              _OptionItem(
-                icon: Icons.translate_rounded,
-                label: 'Select Language',
-                subtitle: 'Choose your preferred language',
-                onTap: () {},
-              ),
-              _OptionItem(
-                icon: Icons.notifications_active_rounded,
-                label: 'Notification Settings',
-                subtitle: 'Control what you receive',
-                onTap: () {},
-              ),
-              _OptionItem(
-                icon: Icons.shield_rounded,
-                label: 'Privacy Center',
-                subtitle: 'Manage your data & privacy',
-                onTap: () {},
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-
-          // ── My Activity ──────────────────────────────────────────────────
-          _SectionGroup(
-            title: 'My Activity',
-            icon: Icons.bar_chart_rounded,
-            items: [
-              _OptionItem(
-                icon: Icons.rate_review_rounded,
-                label: 'Reviews',
-                subtitle: 'Your product reviews',
-                onTap: () {},
-              ),
-              _OptionItem(
-                icon: Icons.question_answer_rounded,
-                label: 'Questions & Answers',
-                subtitle: 'Community Q&A activity',
-                onTap: () {},
-              ),
             ],
           ),
           const SizedBox(height: 2),
@@ -145,7 +79,7 @@ class ProfileScreenOptions extends StatelessWidget {
                 icon: Icons.storefront_rounded,
                 label: 'Sell on Xotic',
                 subtitle: 'Start your own store',
-                onTap: () {},
+                onTap: () => openWebPage(context, 'https://partner.xotic.in/'),
                 badge: 'NEW',
               ),
             ],
@@ -154,20 +88,32 @@ class ProfileScreenOptions extends StatelessWidget {
 
           // ── Feedback & Information ───────────────────────────────────────
           _SectionGroup(
-            title: 'Feedback & Information',
+            title: 'Help & Information',
             icon: Icons.info_rounded,
             items: [
-              _OptionItem(
-                icon: Icons.description_rounded,
-                label: 'Terms, Policies & Licenses',
-                subtitle: 'Legal information',
-                onTap: () {},
-              ),
               _OptionItem(
                 icon: Icons.help_rounded,
                 label: 'Browse FAQs',
                 subtitle: 'Find quick answers',
-                onTap: () {},
+                onTap: () => openContentPage(context, 'faq'),
+              ),
+              _OptionItem(
+                icon: Icons.assignment_return_rounded,
+                label: 'Cancellation & Returns',
+                subtitle: 'Our return policy',
+                onTap: () => openContentPage(context, 'returns'),
+              ),
+              _OptionItem(
+                icon: Icons.shield_rounded,
+                label: 'Privacy Policy',
+                subtitle: 'How we protect your data',
+                onTap: () => openContentPage(context, 'privacy'),
+              ),
+              _OptionItem(
+                icon: Icons.description_rounded,
+                label: 'Terms of Use',
+                subtitle: 'Legal information',
+                onTap: () => openContentPage(context, 'terms'),
               ),
             ],
           ),

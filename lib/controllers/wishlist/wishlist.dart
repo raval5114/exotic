@@ -1,3 +1,4 @@
+import 'package:exotic/core/ui/xui.dart';
 import 'package:exotic/data/models/Interaction/abtract/interaction_shell.dart';
 import 'package:exotic/data/providers/interaction_provider.dart';
 import 'package:go_router/go_router.dart';
@@ -218,22 +219,16 @@ class _WishlistComponentState extends State<WishlistComponent> {
 
         /// ADD TO CART SUCCESS
         if (state is WishlistAddedToCartState) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text("Item added to cart")));
+          xToast(context, 'Moved to cart');
         }
 
         /// ERROR
         if (state is WishlistFailureState) {
-          print(state.error);
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.error)));
+          debugPrint('Wishlist error: ${state.error}');
+          xToast(context, 'Something went wrong with your wishlist. Please try again.', error: true);
         }
         if (state is WishlistActionRemovedState) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text("Item Removed")));
+          xToast(context, 'Removed from wishlist');
           context.read<WishlistProvider>().removeByProduct(state.wishlistid);
         }
       },

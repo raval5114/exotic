@@ -1,3 +1,4 @@
+import 'package:exotic/features/help/content_screens.dart';
 import 'package:exotic/controllers/Homescreen/EditProfile/editProfile.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -67,19 +68,21 @@ class ProfileHeader extends StatelessWidget {
             child: CircleAvatar(
               radius: 34,
               backgroundColor: Colors.white,
-              backgroundImage:
-                  user?.profilePhotoUrl != null &&
-                          user!.profilePhotoUrl.isNotEmpty
+              foregroundImage:
+                  user != null && user.profilePhotoUrl.isNotEmpty
                       ? NetworkImage(user.profilePhotoUrl)
                       : null,
-              child:
-                  user?.profilePhotoUrl == null || user!.profilePhotoUrl.isEmpty
-                      ? Icon(
-                        Icons.person_rounded,
-                        size: 38,
-                        color: _kBrandSecondary,
-                      )
-                      : null,
+              onForegroundImageError:
+                  user != null && user.profilePhotoUrl.isNotEmpty ? (_, __) {} : null,
+              // Initials fallback (also shown while the photo loads / if it fails)
+              child: Text(
+                _initials(user?.firstName, user?.lastName),
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: _kBrandSecondary,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 16),
@@ -142,133 +145,73 @@ class ProfileHeader extends StatelessWidget {
   }
 }
 
-// ─── Quick Actions Grid ───────────────────────────────────────────────────────
+// ─── Quick Actions (Flipkart-style 2 × 2 tiles) ───────────────────────────────
 class ProfileQuickActionsGrid extends StatelessWidget {
-  const ProfileQuickActionsGrid();
+  const ProfileQuickActionsGrid({super.key});
 
   static const _items = [
-    (Icons.inventory_2_rounded, 'Orders', '/orderList'),
-    (Icons.favorite_rounded, 'Wishlist', '/wishlist'),
-    (Icons.card_giftcard_rounded, 'Coupons', '/coupensAndOffers'),
-    (Icons.help_rounded, 'Help', ''),
+    (Icons.inventory_2_outlined, 'Orders', '/orderList'),
+    (Icons.favorite_border_rounded, 'Wishlist', '/wishlist'),
+    (Icons.location_on_outlined, 'Addresses', '/viewAddress'),
+    (Icons.headset_mic_outlined, 'Help Center', 'help'),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children:
-            _items.map((item) {
-              final (icon, label, route) = item;
-              return Expanded(
-                child: _QuickActionTile(
-                  icon: icon,
-                  label: label,
-                  onTap: route.isNotEmpty ? () => context.push(route) : () {},
-                ),
-              );
-            }).toList(),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      child: GridView.count(
+        crossAxisCount: 2,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 3.4,
+        children: _items.map((item) {
+          final (icon, label, route) = item;
+          return _QuickActionTile(
+            icon: icon,
+            label: label,
+            onTap: () => route == 'help' ? openContentPage(context, 'help') : context.push(route),
+          );
+        }).toList(),
       ),
     );
   }
 }
 
-// ─── Individual Tile ──────────────────────────────────────────────────────────
-class _QuickActionTile extends StatefulWidget {
+class _QuickActionTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
 
-  const _QuickActionTile({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  State<_QuickActionTile> createState() => _QuickActionTileState();
-}
-
-class _QuickActionTileState extends State<_QuickActionTile>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 100),
-      lowerBound: 0.0,
-      upperBound: 0.06,
-    );
-    _scale = Tween<double>(
-      begin: 1.0,
-      end: 0.94,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
+  const _QuickActionTile({required this.icon, required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => _ctrl.forward(),
-      onTapUp: (_) {
-        _ctrl.reverse();
-        widget.onTap();
-      },
-      onTapCancel: () => _ctrl.reverse(),
-      child: ScaleTransition(
-        scale: _scale,
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: Color(0xFFE5E7EB)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
             children: [
-              // ── Icon bubble ─────────────────────────────────────────────
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF7C3AED), Color(0xFF9747FF)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF7C3AED).withOpacity(0.28),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+              Icon(icon, color: _kBrandPrimary, size: 21),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF111827)),
                 ),
-                child: Icon(widget.icon, color: Colors.white, size: 22),
-              ),
-              const SizedBox(height: 7),
-
-              // ── Label ────────────────────────────────────────────────────
-              Text(
-                widget.label,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.black87,
-                  fontFamily: 'Roboto',
-                  letterSpacing: 0.1,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
@@ -276,4 +219,11 @@ class _QuickActionTileState extends State<_QuickActionTile>
       ),
     );
   }
+}
+
+String _initials(String? first, String? last) {
+  final a = (first ?? '').trim();
+  final b = (last ?? '').trim();
+  final i = '${a.isNotEmpty ? a[0] : ''}${b.isNotEmpty ? b[0] : ''}'.toUpperCase();
+  return i.isEmpty ? 'X' : i;
 }

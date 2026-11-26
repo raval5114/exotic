@@ -28,9 +28,30 @@ class _UpdatePasswordControllerState extends State<UpdatePasswordController> {
 
   final _formKey =
       GlobalKey<FormState>(); // Add a GlobalKey for the form validation
-  void onSubmit() {
-    if (_formKey.currentState?.validate() ?? false) {
-      // Save password logic if validation is successful
+  bool _saving = false;
+
+  Future<void> onSubmit() async {
+    if (_saving || !(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _saving = true);
+    try {
+      final msg = await AuthService().resetPassword(_newPasswordController.text);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      context.go('/auth');
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is Exception && e.toString().isNotEmpty ? _readable(e) : 'Could not update password';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String _readable(Object e) {
+    try {
+      return (e as dynamic).message as String;
+    } catch (_) {
+      return 'Could not update password. Please try again.';
     }
   }
 
@@ -101,7 +122,7 @@ class _UpdatePasswordControllerState extends State<UpdatePasswordController> {
                       ),
                       const SizedBox(height: 140),
                       ElevatedButton(
-                        onPressed: () => onSubmit(),
+                        onPressed: _saving ? null : () => onSubmit(),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF9A4DFF),
                           minimumSize: const Size(335, 61),

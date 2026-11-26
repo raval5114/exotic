@@ -35,15 +35,15 @@ class Styling {
   });
   factory Styling.fromJson(Map<String, dynamic> e) {
     return Styling(
-      backgroud_color: e['background_color'] ?? '',
-      backgroud_image: e['background_image'] ?? '',
-      height: e['height'] ?? '',
-      padding: e['padding'] ?? '',
-      margin: e['margin'] ?? '',
-      border_radius: e['border_radius'] ?? '',
-      border_width: e['border_width'] ?? '',
-      border_style: e['border_style'] ?? '',
-      border_color: e['border_color'] ?? '',
+      backgroud_color: '${e['background_color'] ?? ''}',
+      backgroud_image: '${e['background_image'] ?? ''}',
+      height: '${e['height'] ?? ''}',
+      padding: '${e['padding'] ?? ''}',
+      margin: '${e['margin'] ?? ''}',
+      border_radius: '${e['border_radius'] ?? ''}',
+      border_width: '${e['border_width'] ?? ''}',
+      border_style: '${e['border_style'] ?? ''}',
+      border_color: '${e['border_color'] ?? ''}',
     );
   }
 }

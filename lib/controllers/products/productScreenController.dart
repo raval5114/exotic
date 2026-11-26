@@ -7,7 +7,7 @@ import 'package:exotic/data/models/product_orignal.dart';
 import 'package:exotic/data/providers/product_provider.dart';
 import 'package:exotic/data/providers/user_provider.dart';
 import 'package:exotic/view/homescreen/sections/cart.dart';
-import 'package:exotic/view/payment/payment.dart';
+import 'package:exotic/features/checkout/checkout_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -139,9 +139,20 @@ class _ProductsScreenControllerState extends State<ProductsScreenController> {
                         showLoginDialog(context);
                         return;
                       }
+                      final pp = context.read<ProductProvider>();
+                      final product = pp.product;
+                      final pid = int.tryParse(product?.pId ?? '') ?? 0;
+                      if (pid <= 0) return;
+                      var vid = 0;
+                      if (product!.pType == "1" &&
+                          product.variants != null &&
+                          product.variants!.isNotEmpty) {
+                        final idx = pp.selectedIndex.clamp(0, product.variants!.length - 1);
+                        vid = int.tryParse(product.variants![idx].pvid) ?? 0;
+                      }
                       context.push(
-                        '/dynamicRoute',
-                        extra: () => PaymentScreen(),
+                        '/checkout',
+                        extra: CheckoutRequest.buyNow(productId: pid, variantId: vid),
                       );
                     },
                     child: Text(

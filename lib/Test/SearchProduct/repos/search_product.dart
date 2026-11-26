@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:exotic/data/repositories/searchProductPage/searchProductPage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class SearchProductTesingService extends ISearchProductRepo {
@@ -23,20 +24,22 @@ class SearchProductTesingService extends ISearchProductRepo {
 
   @override
   Future<Map<String, dynamic>> searchProduct(String query) async {
-    // We will just fetch all data here. We ignore the query parameter for the API call
-    // because the server throws a 500 when `?q=` is appended to this specific endpoint.
+    // Empty query → default suggestions (popular, categories, brands, trending);
+    // otherwise suggestions matching the typed text.
     try {
-      final response = await http.get(Uri.parse(_baseUrl));
+      final q = query.trim();
+      final uri = q.isEmpty
+          ? Uri.parse(_baseUrl)
+          : Uri.parse(_baseUrl).replace(queryParameters: {'q': q, 'limit': '20'});
+      final response = await http.get(uri);
       if (response.statusCode == 200) {
         return json.decode(response.body) as Map<String, dynamic>;
-      } else {
-        throw Exception(
-          'Failed to load search results: ${response.statusCode}',
-        );
       }
+      debugPrint('search-suggestions HTTP ${response.statusCode}');
     } catch (e) {
-      throw Exception('Error fetching search results: $e');
+      debugPrint('search-suggestions error: $e');
     }
+    throw Exception('Could not load search results. Please check your internet and try again.');
   }
 
   @override

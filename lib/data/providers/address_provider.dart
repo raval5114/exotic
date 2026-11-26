@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:exotic/data/domains/address/addresses_domain.dart';
 import 'package:exotic/data/models/address_model.dart';
 
 class AddressProvider with ChangeNotifier {
@@ -143,8 +144,11 @@ class AddressProvider with ChangeNotifier {
     _applyDefault(caId);
     _persistedAddressId = caId;
     _userId = userId;
-    await _saveDefaultAddressPref(userId, caId);
     notifyListeners();
+    await _saveDefaultAddressPref(userId, caId);
+    // Keep the server in sync so checkout / website use the same default.
+    final cId = int.tryParse(userId) ?? 0;
+    if (cId > 0) await AddressesDomain().setDefault(caId: caId, cId: cId);
   }
 
   // Create

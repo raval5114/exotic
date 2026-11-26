@@ -1,4 +1,4 @@
-import 'package:exotic/controllers/Products/productShellController.dart';
+import 'package:exotic/controllers/products/productShellController.dart';
 import 'package:exotic/data/blocs/cart/bloc/cart_bloc.dart';
 import 'package:exotic/data/blocs/products/bloc/fetch_products_bloc.dart';
 import 'package:exotic/data/blocs/products/bloc/fetch_products_event.dart';

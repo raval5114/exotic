@@ -1,3 +1,5 @@
+import 'package:exotic/core/api/api_client.dart';
+import 'package:exotic/core/env.dart';
 import 'dart:convert';
 import 'package:exotic/data/repositories/cart/cart.dart';
 import 'package:http/http.dart' as http;
@@ -18,8 +20,8 @@ class CartService extends ICartRepo {
       }
 
       final response = await http.post(
-        Uri.parse('https://xotic.in/api/cart/cart_add.php'),
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        Uri.parse('$kLegacyApi/cart/cart_add.php'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded', ...await SessionStore.authHeaders()},
 
         body: body,
       );
@@ -39,8 +41,8 @@ class CartService extends ICartRepo {
     try {
       Map<String, dynamic> body = {'cart_id': cartId.toString()};
       final response = await http.post(
-        Uri.parse('https://xotic.in/api/cart/cart_delete.php'),
-        headers: {'content-Type': 'application/x-www-form-urlencoded'},
+        Uri.parse('$kLegacyApi/cart/cart_delete.php'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded', ...await SessionStore.authHeaders()},
         body: body,
       );
       if (response.statusCode == 200) {
@@ -56,8 +58,8 @@ class CartService extends ICartRepo {
   Future<Map<String, dynamic>> getFromCart(int cid) async {
     try {
       final response = await http.post(
-        Uri.parse('https://xotic.in/api/cart/cart_get.php'),
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        Uri.parse('$kLegacyApi/cart/cart_get.php'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded', ...await SessionStore.authHeaders()},
         body: {'c_id': cid.toString()},
       );
 
@@ -84,11 +86,12 @@ class CartService extends ICartRepo {
 
       final request = http.MultipartRequest(
         'POST',
-        Uri.parse('https://xotic.in/api/cart/cart_update.php'),
+        Uri.parse('$kLegacyApi/cart/cart_update.php'),
       );
 
       request.fields.addAll({'cart_id': cartId, 'action': action});
 
+      request.headers.addAll(await SessionStore.authHeaders());
       final response = await request.send();
 
       if (response.statusCode == 200) {

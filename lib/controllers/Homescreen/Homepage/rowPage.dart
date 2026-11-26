@@ -20,6 +20,7 @@ import 'package:exotic/data/models/Homepage/elements/mobile_offer_strip.dart';
 import 'package:exotic/data/models/Homepage/elements/mobile_sponsored_banner.dart';
 import 'package:exotic/data/models/Homepage/elements/mobile_suggestion_grid.dart';
 import 'package:exotic/data/models/Homepage/elements/shell/Element.dart';
+import 'package:exotic/core/env.dart';
 import 'package:flutter/material.dart';
 
 class RowPageComponent extends StatefulWidget {
@@ -46,7 +47,7 @@ class _RowPageComponentState extends State<RowPageComponent>
     super.initState();
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: const Duration(milliseconds: 380),
     );
     _fadeAnimation = CurvedAnimation(
       parent: _animationController,
@@ -66,12 +67,47 @@ class _RowPageComponentState extends State<RowPageComponent>
     super.dispose();
   }
 
-  Color hexToColor(String hex) {
-    hex = hex.replaceAll('#', '');
-    if (hex.length == 6) {
-      hex = 'FF$hex'; // add full opacity
+  /// Admin colours may be "#fff", "#ffffff", "#80ffffff", "transparent" or empty.
+  Color? _color(String raw) {
+    var hex = raw.trim().replaceAll('#', '');
+    if (hex.isEmpty) return null;
+    if (hex.toLowerCase() == 'transparent') return Colors.transparent;
+    if (hex.length == 3) hex = hex.split('').map((c) => '$c$c').join();
+    if (hex.length == 6) hex = 'FF$hex';
+    final v = int.tryParse(hex, radix: 16);
+    return v == null ? null : Color(v);
+  }
+
+  /// CSS-like box values from the admin: "16", "16px", "8px 16px", "4 8 4 8".
+  /// Returns null for empty / all-zero so the app's default spacing is kept.
+  EdgeInsets? _box(String raw) {
+    final parts = raw
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((e) => e.isNotEmpty)
+        .map((e) => double.tryParse(e.replaceAll(RegExp(r'[^0-9.\-]'), '')) ?? 0)
+        .toList();
+    if (parts.isEmpty || parts.every((v) => v == 0)) return null;
+    switch (parts.length) {
+      case 1:
+        return EdgeInsets.all(parts[0]);
+      case 2:
+        return EdgeInsets.symmetric(vertical: parts[0], horizontal: parts[1]);
+      case 3:
+        return EdgeInsets.fromLTRB(parts[1], parts[0], parts[1], parts[2]);
+      default:
+        return EdgeInsets.fromLTRB(parts[3], parts[0], parts[1], parts[2]);
     }
-    return Color(int.parse(hex, radix: 16));
+  }
+
+  double _num(String raw) => double.tryParse(raw.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
+
+  String? _imageUrl(String raw) {
+    final v = raw.trim();
+    if (v.isEmpty || v == 'null') return null;
+    if (v.startsWith('http')) return v;
+    final site = kLegacyApi.replaceFirst(RegExp(r'/api/?$'), '');
+    return '$site/${v.replaceFirst(RegExp(r'^/+'), '')}';
   }
 
   List<Widget> parseElementToWidget(List<PageElement> elements) {
@@ -87,6 +123,7 @@ class _RowPageComponentState extends State<RowPageComponent>
           title: element.title,
           banners: element.items,
           tabName: widget.tabName,
+          height: element.bannerHeight,
         );
       } else if (element is MobileSuggestionGrid) {
         child = MobileSuggestionProducts(
@@ -154,21 +191,43 @@ class _RowPageComponentState extends State<RowPageComponent>
 
   @override
   Widget build(BuildContext context) {
-    Styling styling = widget.rows.styling;
+    final Styling styling = widget.rows.styling;
+    final children = parseElementToWidget(widget.rows.elements);
+    if (children.isEmpty) return const SizedBox.shrink();
+
+    // Everything below comes from the admin panel's row settings; empty / zero
+    // values fall back to the app's default look.
+    final bg = _color(styling.backgroud_color) ?? Colors.white;
+    final radius = _num(styling.border_radius);
+    final borderW = _num(styling.border_width);
+    final borderColor = _color(styling.border_color) ?? Colors.transparent;
+    final bgImage = _imageUrl(styling.backgroud_image);
+    final height = _num(styling.height);
+
+    Widget content = Container(
+      height: height > 0 ? height : null,
+      margin: _box(styling.margin),
+      padding: _box(styling.padding) ?? const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+      clipBehavior: radius > 0 ? Clip.antiAlias : Clip.none,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: radius > 0 ? BorderRadius.circular(radius) : null,
+        border: borderW > 0 && styling.border_style != 'none'
+            ? Border.all(color: borderColor, width: borderW)
+            : null,
+        image: bgImage == null
+            ? null
+            : DecorationImage(image: NetworkImage(bgImage), fit: BoxFit.cover, onError: (_, __) {}),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
 
     return FadeTransition(
       opacity: _fadeAnimation,
-      child: SlideTransition(
-        position: _slideAnimation,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 16.0),
-          decoration: BoxDecoration(color: hexToColor(styling.backgroud_color)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: parseElementToWidget(widget.rows.elements),
-          ),
-        ),
-      ),
+      child: SlideTransition(position: _slideAnimation, child: content),
     );
   }
 }

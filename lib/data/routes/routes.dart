@@ -1,19 +1,22 @@
-import 'package:exotic/Test/AdTesting/AdTesting.dart';
 import 'package:exotic/view/productViewer/productViewer.dart';
 import 'package:exotic/view/productgrid/productgridViewer.dart';
 import 'package:exotic/view/reviews/ReviewScreen.dart';
 import 'package:exotic/data/providers/reviews_provider.dart';
 import 'package:exotic/Test/product_showing_testing.dart';
 import 'package:exotic/view/homescreen/sections/profile.dart';
-import 'package:exotic/view/oderlist/orderList.dart';
 import 'package:exotic/view/offersAndCoupens/offersAndCoupens.dart';
-import 'package:exotic/view/payment/payment.dart';
 import 'package:exotic/view/searchProduct/searchProduct.dart';
 import 'package:exotic/view/splashscreen/splashScreen.dart';
 import 'package:exotic/view/Address/addAdress.dart';
 import 'package:exotic/view/Address/viewAddress.dart';
 import 'package:exotic/view/Address/updateAddress.dart';
 import 'package:exotic/data/models/address_model.dart';
+import 'package:exotic/features/checkout/checkout_controller.dart';
+import 'package:exotic/features/checkout/checkout_models.dart';
+import 'package:exotic/features/checkout/checkout_screen.dart';
+import 'package:exotic/features/checkout/order_result_screen.dart';
+import 'package:exotic/features/orders/order_detail_screen.dart';
+import 'package:exotic/features/orders/orders_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exotic/view/auth/auth_main.dart';
@@ -25,7 +28,10 @@ import 'package:exotic/view/wishlist/wishlist.dart';
 
 const String appInitialLocation = '/';
 
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
 final goRoutes = GoRouter(
+  navigatorKey: rootNavigatorKey,
   initialLocation: appInitialLocation,
   routes: [
     GoRoute(path: '/', builder: (context, state) => Splashscreen()),
@@ -78,14 +84,53 @@ final goRoutes = GoRouter(
       builder: (context, state) => SearchProductPage(),
     ),
     GoRoute(path: '/wishlist', builder: (context, state) => WishlistScreen()),
-    GoRoute(path: '/orderList', builder: (context, state) => OrderListPage()),
+    GoRoute(path: '/orderList', builder: (context, state) => const OrdersScreen()),
+    GoRoute(
+      path: '/order/:orderNo',
+      builder: (context, state) => OrderDetailScreen(orderNo: state.pathParameters['orderNo'] ?? ''),
+    ),
+    // Checkout → Payment → Result
+    GoRoute(
+      path: '/checkout',
+      builder: (context, state) => CheckoutScreen(
+        request: state.extra is CheckoutRequest
+            ? state.extra as CheckoutRequest
+            : const CheckoutRequest.cart(),
+      ),
+    ),
+    GoRoute(
+      path: '/order-result',
+      builder: (context, state) {
+        final outcome = state.extra;
+        if (outcome is! OrderOutcome) return const OrdersScreen();
+        return OrderResultScreen(outcome: outcome);
+      },
+    ),
     // Shell for main app navigation with bottom navigation
     ShellRoute(
       builder:
           (context, state, child) =>
               Homescreen(location: state.uri.toString(), child: child),
       routes: [
-        GoRoute(path: '/home', builder: (context, state) => HomeScreen()),
+        GoRoute(
+          path: '/home',
+          builder: (context, state) => HomeScreen(),
+          routes: [
+            GoRoute(
+              path: 'orders',
+              parentNavigatorKey: rootNavigatorKey,
+              builder: (context, state) => const OrdersScreen(),
+              routes: [
+                GoRoute(
+                  path: ':orderNo',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) =>
+                      OrderDetailScreen(orderNo: state.pathParameters['orderNo'] ?? ''),
+                ),
+              ],
+            ),
+          ],
+        ),
         GoRoute(
           path: '/categories',
           builder: (context, state) => CategoriesScreen(),
@@ -98,7 +143,6 @@ final goRoutes = GoRouter(
       path: '/coupensAndOffers',
       builder: (context, state) => OffersandCoupens(),
     ),
-    GoRoute(path: '/payment', builder: (context, state) => PaymentScreen()),
     GoRoute(
       path: '/dynamicRoute',
       builder: (context, state) {

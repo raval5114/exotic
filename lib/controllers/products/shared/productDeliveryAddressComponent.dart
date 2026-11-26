@@ -38,7 +38,7 @@ class ProductDeliveryAddressComponent extends StatelessWidget {
                     ),
                     children: [
                       TextSpan(
-                        text: '$name...,',
+                        text: '$name, ',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           color: Colors.black,

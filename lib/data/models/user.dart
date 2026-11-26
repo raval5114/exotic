@@ -27,8 +27,15 @@ class User {
       username: json['c_username'] as String? ?? '',
       email: json['c_email'] as String? ?? '',
       phone: json['c_phone'] as String? ?? '',
-      profilePhotoUrl: "https://xotic.in/api/${json['c_photo'] ?? ''}",
+      profilePhotoUrl: _photoUrl(json['c_photo']),
     );
+  }
+
+  static String _photoUrl(dynamic photo) {
+    final p = (photo ?? '').toString().trim();
+    if (p.isEmpty || p == 'null') return '';
+    if (p.startsWith('http')) return p;
+    return 'https://xotic.in/api/$p';
   }
 
   void setCustomerId(int customerId) {

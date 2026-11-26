@@ -1,3 +1,4 @@
+import 'package:exotic/core/env.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:exotic/data/repositories/products/fetchProduct.dart';
@@ -7,7 +8,7 @@ class FetchProductServices implements ProductsRepository {
   Future<List<Map<String, dynamic>>> fetchProduct() async {
     try {
       final response = await http.get(
-        Uri.parse("http://exotic.in/api/fetch_product.php"),
+        Uri.parse("$kLegacyApi/fetch_products.php"),
       );
 
       if (response.statusCode == 200) {

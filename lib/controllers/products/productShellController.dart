@@ -15,7 +15,7 @@ import 'package:exotic/data/providers/product_provider.dart';
 import 'package:exotic/data/providers/user_provider.dart';
 import 'package:exotic/data/providers/wishlist_provider.dart';
 import 'package:exotic/view/homescreen/sections/cart.dart';
-import 'package:exotic/view/payment/payment.dart';
+import 'package:exotic/features/checkout/checkout_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -271,7 +271,7 @@ class _ProductsShellState extends State<ProductsShell> {
           child: InkWell(
             onTap: () {
               final user = context.read<UserProvider>().user;
-              if (user != null) {
+              if (user == null || user.customerId == 0) {
                 showLoginDialog(context);
                 return;
               }
@@ -451,7 +451,22 @@ class _ProductsShellState extends State<ProductsShell> {
                     showLoginDialog(context);
                     return;
                   }
-                  context.push('/payment');
+                  final pp = context.read<ProductProvider>();
+                  final product = pp.product;
+                  final pid = int.tryParse(product?.pId ?? '') ?? 0;
+                  if (pid <= 0) return;
+                  int vid = 0;
+                  if (product!.pType == "1" &&
+                      product.variants != null &&
+                      product.variants!.isNotEmpty) {
+                    final idx = pp.selectedIndex.clamp(0, product.variants!.length - 1);
+                    vid = int.tryParse(product.variants![idx].pvid) ?? 0;
+                  }
+                  HapticFeedback.selectionClick();
+                  context.push(
+                    '/checkout',
+                    extra: CheckoutRequest.buyNow(productId: pid, variantId: vid, quantity: 1),
+                  );
                 },
                 child: Text(
                   "Buy Now",

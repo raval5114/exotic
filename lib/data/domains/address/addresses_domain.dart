@@ -1,13 +1,16 @@
+import 'package:exotic/core/api/api_client.dart';
+import 'package:exotic/core/env.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class AddressesDomain {
   Future<Map<String, dynamic>> getAddress(int cId) async {
-    final url = Uri.parse('https://xotic.in/api/customers/address_list.php');
+    final url = Uri.parse('$kLegacyApi/customers/address_list.php');
     try {
       final response = await http.post(
         url,
         headers: {
+          ...await SessionStore.authHeaders(),
           'Content-Type': 'application/json',
           'Accept': 'application/json',
         },
@@ -42,7 +45,7 @@ class AddressesDomain {
     String caBadge = "Home",
     int caIsDefault = 0,
   }) async {
-    final url = Uri.parse('https://xotic.in/api/customers/address_create.php');
+    final url = Uri.parse('$kLegacyApi/customers/address_create.php');
     try {
       final Map<String, dynamic> payload = {
         "c_id": cId,
@@ -63,6 +66,7 @@ class AddressesDomain {
       final response = await http.post(
         url,
         headers: {
+          ...await SessionStore.authHeaders(),
           'Content-Type': 'application/json',
           'Accept': 'application/json',
         },
@@ -98,11 +102,12 @@ class AddressesDomain {
     String caBadge = "Home",
     int caIsDefault = 0,
   }) async {
-    final url = Uri.parse('https://xotic.in/api/customers/address_update.php');
+    final url = Uri.parse('$kLegacyApi/customers/address_update.php');
     try {
       final response = await http.post(
         url,
         headers: {
+          ...await SessionStore.authHeaders(),
           'Content-Type': 'application/json',
           'Accept': 'application/json',
         },
@@ -160,11 +165,12 @@ class AddressesDomain {
     required int caId,
     required int cId,
   }) async {
-    final url = Uri.parse('https://xotic.in/api/customers/address_delete.php');
+    final url = Uri.parse('$kLegacyApi/customers/address_delete.php');
     try {
       final response = await http.post(
         url,
         headers: {
+          ...await SessionStore.authHeaders(),
           'Content-Type': 'application/json',
           'Accept': 'application/json',
         },
@@ -181,6 +187,22 @@ class AddressesDomain {
       }
     } catch (e) {
       return {"status": false, "message": e.toString()};
+    }
+  }
+
+  /// Marks [caId] as the customer's default address on the server
+  /// (address_update.php "set default only" mode).
+  Future<bool> setDefault({required int caId, required int cId}) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$kLegacyApi/customers/address_update.php'),
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json', ...await SessionStore.authHeaders()},
+        body: jsonEncode({'ca_id': caId, 'c_id': cId, 'ca_is_default': 1}),
+      );
+      final body = jsonDecode(response.body);
+      return response.statusCode == 200 && body is Map && body['status'] == true;
+    } catch (e) {
+      return false;
     }
   }
 }

@@ -1,35 +1,42 @@
+import 'dart:async';
 import 'dart:convert';
+
+import 'package:exotic/core/env.dart';
+import 'package:exotic/data/mock/mock_categories.dart';
 import 'package:exotic/data/repositories/homescreen/categories.dart/categories.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class CategoriesRepo extends ICategoriesRepo {
+  /// True while the app is showing the sample categories (live list empty / unreachable).
+  static bool usingMock = false;
+
+  /// Live categories from the admin panel. If the server has none yet (or is
+  /// unreachable) the sample tree is returned instead, so the screen is never
+  /// empty. Real categories replace it automatically once they exist.
   @override
   Future<List<Map<String, dynamic>>> getCategories() async {
     try {
-      final Uri uri = Uri.parse("https://xotic.in/api/fetch_category.php");
-      final response = await http.get(uri);
-
-      if (response.statusCode == 200) {
-        final Map<String, dynamic> data = jsonDecode(response.body);
-        debugPrint("Fetching Categories");
-        if (data.containsKey('data') && data['data'] is List) {
-          final List<dynamic> rawList = data['data'];
-          return rawList
-              .whereType<Map<String, dynamic>>() // Filter safely
-              .toList();
-        } else {
-          throw Exception(
-            "Malformed response: 'data' key not found or invalid format.",
-          );
+      final res = await http
+          .get(Uri.parse('$kLegacyApi/fetch_category.php'))
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        final list = decoded is Map && decoded['data'] is List
+            ? (decoded['data'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+            : <Map<String, dynamic>>[];
+        if (list.isNotEmpty) {
+          usingMock = false;
+          return list;
         }
+        debugPrint('Categories: live list is empty → showing sample categories');
       } else {
-        throw Exception(
-          "Error: ${response.statusCode}, Message: ${response.body}",
-        );
+        debugPrint('Categories: HTTP ${res.statusCode} → showing sample categories');
       }
     } catch (e) {
-      rethrow;
+      debugPrint('Categories: $e → showing sample categories');
     }
+    usingMock = true;
+    return mockCategories();
   }
 }

@@ -22,18 +22,20 @@ class Category {
   });
 
   factory Category.fromJson(Map<String, dynamic> json) {
+    String s(dynamic v, [String d = '']) => v == null ? d : v.toString();
+    String? n(dynamic v) => (v == null || v.toString().isEmpty) ? null : v.toString();
     return Category(
-      id: json['pc_id'] ?? '',
-      parentId: json['pc_p_id'] ?? '0',
-      name: json['pc_name'] ?? '',
-      url: json['pc_url'] ?? '',
-      status: json['pc_status'] ?? '0',
-      photo: json['pc_photo'],
-      catIds: json['pc_cat_id'],
-      returnable: json['pc_return'] ?? '0',
-      children:
-          (json['children'] as List<dynamic>?)
-              ?.map((child) => Category.fromJson(child))
+      id: s(json['pc_id']),
+      parentId: s(json['pc_p_id'], '0'),
+      name: s(json['pc_name']),
+      url: s(json['pc_url']),
+      status: s(json['pc_status'], '0'),
+      photo: n(json['pc_photo']),
+      catIds: n(json['pc_cat_id']),
+      returnable: s(json['pc_return'], '0'),
+      children: (json['children'] as List<dynamic>?)
+              ?.whereType<Map>()
+              .map((child) => Category.fromJson(Map<String, dynamic>.from(child)))
               .toList() ??
           [],
     );
@@ -53,5 +55,8 @@ class Category {
     };
   }
 
-  bool get isTopLevel => parentId == "0";
+  bool get isTopLevel => parentId == "0" || parentId.isEmpty;
+
+  /// Sample category (shown only while the live list is empty).
+  bool get isSample => id.startsWith('mock_');
 }

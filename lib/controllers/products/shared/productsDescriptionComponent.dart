@@ -90,7 +90,8 @@ class _ProductsdescriptionComponentState
 
                 const SizedBox(height: 8),
 
-                // Ratings row
+                // Ratings row (hidden until the product has ratings)
+                if (widget.ratings > 0)
                 Row(
                   children: [
                     RatingDisplay(rating: widget.ratings, iconSize: 18),
@@ -129,22 +130,16 @@ class _ProductsdescriptionComponentState
                         color: const Color(0xFF1B8A5A),
                         bgColor: const Color(0xFFE6F6EF),
                       ),
-                    if (hasDiscount)
-                      _Badge(
-                        icon: Icons.discount_outlined,
-                        label: '${widget.discount}% OFF',
-                        color: const Color(0xFFD44000),
-                        bgColor: const Color(0xFFFFF0E6),
-                      ),
                   ],
                 ),
 
                 const SizedBox(height: 16),
 
-                // ── Size Selector ─────────────────────────────────────
-                SizeSelector(productData: widget.sizeChart),
-
-                const SizedBox(height: 16),
+                // ── Size Selector (only when the product has a size chart) ──
+                if (widget.sizeChart.isNotEmpty) ...[
+                  SizeSelector(productData: widget.sizeChart),
+                  const SizedBox(height: 16),
+                ],
               ],
             ),
           ),

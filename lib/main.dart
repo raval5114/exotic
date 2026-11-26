@@ -4,7 +4,6 @@ import 'package:exotic/data/blocs/cart/bloc/cart_bloc.dart';
 import 'package:exotic/data/blocs/homescreen/categories/bloc/categories_bloc.dart';
 import 'package:exotic/data/blocs/homescreen/categories/cubit/subcategories_cubit.dart';
 import 'package:exotic/data/blocs/homescreen/homepage/bloc/homepage_bloc.dart';
-import 'package:exotic/data/blocs/orderList/bloc/order_list_bloc.dart';
 import 'package:exotic/data/blocs/products/bloc/fetch_products_bloc.dart';
 import 'package:exotic/data/blocs/searchProduct/bloc/search_product_bloc.dart';
 import 'package:exotic/data/blocs/splashScreen/bloc/splash_screen_bloc.dart';
@@ -23,9 +22,7 @@ import 'package:exotic/data/providers/user_login_provider.dart';
 import 'package:exotic/data/providers/user_provider.dart';
 import 'package:exotic/data/providers/wishlist_provider.dart';
 import 'package:exotic/data/providers/search_product_provider.dart';
-import 'package:exotic/data/providers/order_list_provider.dart';
 import 'package:exotic/data/providers/address_provider.dart';
-import 'package:exotic/data/providers/ad_provider.dart';
 import 'package:exotic/utils/injection.dart';
 import 'package:exotic/data/routes/routes.dart';
 import 'package:exotic/data/theme/app_theme.dart';
@@ -53,9 +50,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => MetaDataProvider()),
         ChangeNotifierProvider(create: (_) => HomepageProvider()),
         ChangeNotifierProvider(create: (_) => SearchProductProvider()),
-        ChangeNotifierProvider(create: (_) => OrderListProvider()),
         ChangeNotifierProvider(create: (_) => AddressProvider()),
-        ChangeNotifierProvider(create: (_) => AdProvider()),
         ChangeNotifierProvider(create: (_) => InteractionProvider()),
         ChangeNotifierProvider(create: (_) => InteractionTestProvider()),
 
@@ -69,7 +64,6 @@ void main() async {
         BlocProvider(create: (_) => WishlistBloc()),
         BlocProvider(create: (_) => SubcategoriesCubit()),
         BlocProvider(create: (_) => SearchProductBloc()),
-        BlocProvider(create: (_) => OrderListBloc()),
         BlocProvider(create: (_) => AddressBloc(AddressesRepo())),
       ],
       child: const MyApp(),
@@ -83,7 +77,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Exotic',
+      title: 'Xotic',
       theme: ThemeData(
         // ── Brand primary drives MaterialApp-level chrome ────────────────────
         primaryColor: const Color(0xFF7C3AED),

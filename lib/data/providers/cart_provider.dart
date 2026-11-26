@@ -1,85 +1,43 @@
 import 'package:exotic/data/models/cart.dart';
 import 'package:flutter/material.dart';
 
-/// CartProvider is the single source of truth for cart dataapp.
-/// It stores cart items, pricing summary, and exposes mutation methods
-/// that keep UI and business logic in sync.
+/// CartProvider is the single source of truth for cart data in the app.
+///
+/// All totals are *derived* from the items (unit MRP × qty, selling price × qty)
+/// so they always stay correct after quantity changes / removals.
+/// Delivery charges are calculated by the server at checkout.
 class CartProvider extends ChangeNotifier {
-  /// PRIVATE FIELDS
-  ///
-  /// List of all cart items currently added by the user
   List<Cart> _cartProducts = [];
-
-  /// Total MRP of all cart items (before discount)
-  int _totalMrp = 0;
-
-  /// Total discount applied across all cart items
-  double _totalDiscount = 0;
-
-  /// Platform / convenience fee applied to the cart
   int _platformFee = 0;
+  int? _platformFeePerItem;
 
-  /// Final payable amount after discounts + platform fee
-  double _grandTotal = 0;
-
-  /// GETTERS
-  ///
-  /// Exposes cart items as an unmodifiable list to prevent
-  /// accidental mutations from UI layer
-  List<Cart> get cartProducts => List.unmodifiable(_cartProducts);
-
-  /// Cart summary getters
-  int get totalMrp => _totalMrp;
-  double get totalDiscount => _totalDiscount;
-  int get platformFee => _platformFee;
-  double get grandTotal => _grandTotal;
-
-  /// UI state helpers
-  ///
-  /// isLoading → used while fetching cart from API
-  /// hasData   → indicates cart contains at least one item
   bool isLoading = true;
   bool hasData = false;
 
-  /// SETTERS
-  ///
-  /// Individual setters (used rarely — bulk update preferred)
+  List<Cart> get cartProducts => List.unmodifiable(_cartProducts);
 
-  set cartProducts(List<Cart> value) {
-    _cartProducts = value;
-    notifyListeners();
-  }
+  int get itemCount => _cartProducts.length;
 
-  set totalMrp(int value) {
-    _totalMrp = value;
-    notifyListeners();
-  }
+  int get totalQuantity => _cartProducts.fold(0, (s, e) => s + e.quantity);
 
-  set totalDiscount(double value) {
-    _totalDiscount = value;
-    notifyListeners();
-  }
+  /// Total MRP of all items (unit MRP × quantity).
+  int get totalMrp => _cartProducts.fold(0, (s, e) => s + e.mrp * e.quantity);
 
-  set platformFee(int value) {
-    _platformFee = value;
-    notifyListeners();
-  }
+  /// Sum of selling prices.
+  double get sellingTotal => _cartProducts.fold(0.0, (s, e) => s + e.finalPrice * e.quantity);
 
-  set grandTotal(double value) {
-    _grandTotal = value;
-    notifyListeners();
-  }
+  /// Discount amount (MRP − selling price).
+  double get totalDiscount => (totalMrp - sellingTotal).clamp(0, double.infinity).toDouble();
 
-  /// BULK UPDATE (RECOMMENDED)
-  ///
-  /// Updates entire cart state in one go.
-  ///
-  /// Used when:
-  /// • Fetching cart from API
-  /// • Syncing server-calculated values
-  ///
-  /// This avoids multiple notifyListeners() calls and
-  /// guarantees state consistency.
+  int get platformFee => _platformFeePerItem == null ? _platformFee : _platformFeePerItem! * _cartProducts.length;
+
+  /// Payable before delivery charges.
+  double get grandTotal => sellingTotal + platformFee;
+
+  /// Discount % of a single cart line (works for flat and % discounts).
+  static int discountPercent(Cart c) =>
+      c.mrp > 0 && c.finalPrice < c.mrp ? (((c.mrp - c.finalPrice) / c.mrp) * 100).round() : 0;
+
   void updateFromApi({
     required List<Cart> products,
     required int totalMrp,
@@ -87,132 +45,42 @@ class CartProvider extends ChangeNotifier {
     required int platformFee,
     required double grandTotal,
   }) {
-    _cartProducts = products;
-    _totalMrp = totalMrp;
-    _totalDiscount = totalDiscount;
+    _cartProducts = List.of(products);
     _platformFee = platformFee;
-    _grandTotal = grandTotal;
-
+    _platformFeePerItem = products.isEmpty ? null : (platformFee ~/ products.length);
     isLoading = false;
     hasData = products.isNotEmpty;
-
     notifyListeners();
   }
 
-  /// REMOVE CART ITEM
-  ///
-  /// Removes a cart item locally and re-adjusts pricing summary.
-  ///
-  /// Called after:
-  /// • Successful delete API response
-  ///
-  /// Why local update?
-  /// • Instant UI response
-  /// • Avoids unnecessary cart re-fetch
-  /// • Backend is already the source of truth
   void removeCart(int cartId) {
-    final index = _cartProducts.indexWhere((e) => e.cartId == cartId);
-
-    // If item not found, do nothing
-    if (index == -1) return;
-
-    final Cart removedItem = _cartProducts[index];
-
-    // 1️⃣ Remove item from cart list
-    _cartProducts.removeAt(index);
-
-    // 2️⃣ Deduct pricing values related to the removed item
-    _totalMrp -= removedItem.mrp;
-    _totalDiscount -= removedItem.discount;
-    _grandTotal -= removedItem.totalPrice;
-
-    // 3️⃣ Handle platform fee when cart becomes empty
-    if (_cartProducts.isEmpty) {
-      _platformFee = 0;
-      hasData = false;
-    }
-
-    // 4️⃣ Safety checks to prevent negative totals
-    if (_totalMrp < 0) _totalMrp = 0;
-    if (_totalDiscount < 0) _totalDiscount = 0;
-    if (_grandTotal < 0) _grandTotal = 0;
-
+    final before = _cartProducts.length;
+    _cartProducts.removeWhere((e) => e.cartId == cartId);
+    if (_cartProducts.length == before) return;
+    hasData = _cartProducts.isNotEmpty;
     notifyListeners();
   }
 
-  void addQuantity(int cartId) {
+  void addQuantity(int cartId) => _changeQty(cartId, 1);
+
+  void minusQuantity(int cartId) => _changeQty(cartId, -1);
+
+  void _changeQty(int cartId, int delta) {
     final index = _cartProducts.indexWhere((e) => e.cartId == cartId);
     if (index == -1) return;
-
     final item = _cartProducts[index];
-
-    final double perUnitMrp = item.mrp / item.quantity;
-    final double perUnitDiscount = item.discount / item.quantity;
-    final double perUnitTotal = item.totalPrice / item.quantity;
-
-    final updatedItem = item.copyWith(
-      quantity: item.quantity + 1,
-      mrp: (item.mrp + perUnitMrp).round(),
-      discount: (item.discount + perUnitDiscount).round(),
-      totalPrice: item.totalPrice + perUnitTotal,
-    );
-
-    _cartProducts[index] = updatedItem;
-
-    _totalMrp += perUnitMrp.round();
-    _totalDiscount += perUnitDiscount;
-    _grandTotal += perUnitTotal;
-
+    final q = (item.quantity + delta).clamp(1, 10);
+    if (q == item.quantity) return;
+    _cartProducts[index] = item.copyWith(quantity: q, totalPrice: item.finalPrice * q);
     notifyListeners();
   }
 
-  void minusQuantity(int cartId) {
-    final index = _cartProducts.indexWhere((e) => e.cartId == cartId);
-    if (index == -1) return;
-
-    final item = _cartProducts[index];
-    if (item.quantity <= 1) return;
-
-    final double perUnitMrp = item.mrp / item.quantity;
-    final double perUnitDiscount = item.discount / item.quantity;
-    final double perUnitTotal = item.totalPrice / item.quantity;
-
-    final updatedItem = item.copyWith(
-      quantity: item.quantity - 1,
-      mrp: (item.mrp - perUnitMrp).round(),
-      discount: (item.discount - perUnitDiscount).round(),
-      totalPrice: item.totalPrice - perUnitTotal,
-    );
-
-    _cartProducts[index] = updatedItem;
-
-    _totalMrp -= perUnitMrp.round();
-    _totalDiscount -= perUnitDiscount;
-    _grandTotal -= perUnitTotal;
-
-    if (_totalMrp < 0) _totalMrp = 0;
-    if (_totalDiscount < 0) _totalDiscount = 0;
-    if (_grandTotal < 0) _grandTotal = 0;
-
-    notifyListeners();
-  }
-
-  /// ---------------- RESET CART ----------------
-  /// Clears entire cart state.
-  ///
-  /// Used when:
-  /// • User logs out
-  /// • Order placed successfully
-  /// • Cart reset is required
   void clearCart() {
     _cartProducts.clear();
-    _totalMrp = 0;
-    _totalDiscount = 0;
     _platformFee = 0;
-    _grandTotal = 0;
+    _platformFeePerItem = null;
     hasData = false;
     isLoading = false;
-
     notifyListeners();
   }
 }

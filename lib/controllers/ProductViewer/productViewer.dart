@@ -157,6 +157,7 @@ class _ProductViewerComponentState extends State<ProductViewerComponent> {
               return ProductViewerItemsWidget(
                 items: parsedData.items,
                 filters: parsedData.filters,
+                sourceUrl: widget.url,
               );
             } catch (e) {
               return Center(

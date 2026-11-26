@@ -60,14 +60,14 @@ class _ProductCarouselState extends State<ProductCarousel> {
           items:
               images.map((item) {
                 return ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.zero,
                   child: Stack(
                     children: [
                       Image.network(
                         "https://xotic.in/UploadImages/Variant/${item.image}",
                         width: double.infinity,
                         height: widget.height,
-                        fit: BoxFit.cover,
+                        fit: BoxFit.contain,
                         loadingBuilder: (context, child, progress) {
                           if (progress == null) return child;
                           return SizedBox(
@@ -109,7 +109,7 @@ class _ProductCarouselState extends State<ProductCarousel> {
           ),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
 
         /// ✅ Render indicator ONLY when count > 1
         if (images.length > 1)
@@ -117,15 +117,15 @@ class _ProductCarouselState extends State<ProductCarousel> {
             activeIndex: _currentIndex,
             count: images.length,
             effect: const WormEffect(
-              dotHeight: 8,
-              dotWidth: 8,
-              spacing: 8,
-              activeDotColor: Colors.deepPurple,
-              dotColor: Colors.grey,
+              dotHeight: 7,
+              dotWidth: 7,
+              spacing: 6,
+              activeDotColor: Color(0xFF7C3AED),
+              dotColor: Color(0xFFD1D5DB),
             ),
           ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: 4),
       ],
     );
   }
