@@ -3,6 +3,7 @@ import 'package:exotic/core/ui/xui.dart';
 import 'package:exotic/features/checkout/address_picker_sheet.dart';
 import 'package:exotic/features/checkout/checkout_controller.dart';
 import 'package:exotic/features/checkout/checkout_models.dart';
+import 'package:exotic/features/checkout/offers_widgets.dart';
 import 'package:exotic/features/checkout/payment_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -81,6 +82,8 @@ class _CheckoutViewState extends State<_CheckoutView> {
                     _AddressCard(address: s!.address, onChange: () => _changeAddress(c)),
                     if (s.blockers.isNotEmpty && s.address != null) _BlockersBanner(blockers: s.blockers, buyNow: c.request.isBuyNow),
                     _ItemsSection(controller: c),
+                    XSection(title: 'Coupons & seller codes', child: XCouponBox(controller: c)),
+                    XOffersSection(summary: s, onOpenProduct: (id) => openProduct(context, id)),
                     XSection(
                       key: _priceKey,
                       title: 'Price Details',
@@ -88,11 +91,18 @@ class _CheckoutViewState extends State<_CheckoutView> {
                         itemCount: s.totalQuantity,
                         totalMrp: s.price.totalMrp,
                         discount: s.price.discount,
+                        discountRows: s.price.discountRows(cod: false),
                         delivery: s.price.delivery,
                         platformFee: s.price.platformFee,
                         total: s.price.total,
                       ),
                     ),
+                    if (s.price.offerDiscount > s.price.offerDiscountCod)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(XSpace.lg, 0, XSpace.lg, XSpace.sm),
+                        child: Text('Includes a prepaid offer — it applies when you pay online.',
+                            style: TextStyle(fontSize: 12, color: XColors.muted)),
+                      ),
                     const _TrustStrip(),
                   ],
                 ),

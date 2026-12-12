@@ -1,6 +1,8 @@
 import 'package:exotic/core/ui/xui.dart';
 import 'package:exotic/features/checkout/checkout_controller.dart';
+import 'package:exotic/core/nav.dart';
 import 'package:exotic/features/checkout/checkout_models.dart';
+import 'package:exotic/features/checkout/offers_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -156,21 +158,33 @@ class PaymentScreen extends StatelessWidget {
                         icon: Icons.payments_outlined,
                         title: 'Cash on Delivery',
                         subtitle: s.cod.available
-                            ? (s.cod.delivery > s.online.delivery
-                                ? 'Pay at your doorstep · ${inr(s.cod.delivery - s.online.delivery)} extra for COD'
-                                : 'Pay at your doorstep')
+                            ? [
+                                'Pay at your doorstep',
+                                if (s.cod.delivery > s.online.delivery) '${inr(s.cod.delivery - s.online.delivery)} extra for COD',
+                                if (s.cod.prepaidOfferLost > 0) 'no prepaid offer (${inr(s.cod.prepaidOfferLost)})',
+                              ].join(' · ')
                             : (s.cod.reason ?? 'Not available for this order'),
                         onTap: () => c.selectMethod(PayMethod.cod),
                       ),
                     ],
                   ),
                 ),
+                XOffersSection(summary: s, cod: isCod, onOpenProduct: (id) => openProduct(context, id)),
+                if (isCod && s.cod.prepaidOfferLost > 0)
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(XSpace.lg, 0, XSpace.lg, XSpace.sm),
+                    padding: const EdgeInsets.symmetric(horizontal: XSpace.md, vertical: 10),
+                    decoration: BoxDecoration(color: XColors.warningSoft, borderRadius: BorderRadius.circular(10)),
+                    child: Text('Pay online to save ${inr(s.cod.prepaidOfferLost)} more — prepaid offers do not apply to Cash on Delivery.',
+                        style: const TextStyle(fontSize: 12.5, color: Color(0xFFB45309), height: 1.35)),
+                  ),
                 XSection(
                   title: 'Price Details',
                   child: XPriceDetails(
                     itemCount: s.totalQuantity,
                     totalMrp: s.price.totalMrp,
                     discount: s.price.discount,
+                    discountRows: c.discountRows,
                     delivery: c.deliveryForMethod,
                     platformFee: s.price.platformFee,
                     total: c.payable,

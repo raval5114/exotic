@@ -47,6 +47,12 @@ class CheckoutController extends ChangeNotifier {
   PayMethod method = PayMethod.online;
   int? _addressId;
 
+  /// Coupon / seller code the customer applied (sent with every summary + the order).
+  String? couponCode;
+  String? couponMessage;
+  bool couponError = false;
+  bool applyingCoupon = false;
+
   // Pending online payment (for "Retry payment")
   PlaceOrderResult? _pendingPayment;
   PlaceOrderResult? get pendingPayment => _pendingPayment;
@@ -64,6 +70,10 @@ class CheckoutController extends ChangeNotifier {
     return method == PayMethod.cod ? s.cod.total : s.online.total;
   }
 
+  /// Seller offers + coupon rows for the selected payment method.
+  List<MapEntry<String, double>> get discountRows =>
+      summary?.price.discountRows(cod: method == PayMethod.cod) ?? const [];
+
   double get deliveryForMethod {
     final s = summary;
     if (s == null) return 0;
@@ -79,8 +89,15 @@ class CheckoutController extends ChangeNotifier {
     }
     notifyListeners();
     try {
-      final s = await _repo.summary(request, addressId: _addressId);
+      final s = await _repo.summary(request, addressId: _addressId, couponCode: couponCode);
       summary = s;
+      // The code can stop working (quantity / address changed, offer used up) → drop it and say why
+      if (couponCode != null && s.coupon != null && !s.coupon!.applied) {
+        couponMessage = s.coupon!.message;
+        couponError = true;
+        couponCode = null;
+        summary = await _repo.summary(request, addressId: _addressId);
+      }
       _addressId = s.address?.id;
       if (method == PayMethod.cod && !s.cod.available) method = PayMethod.online;
       phase = CheckoutPhase.ready;
@@ -99,6 +116,50 @@ class CheckoutController extends ChangeNotifier {
       refreshing = false;
       notifyListeners();
     }
+  }
+
+  /// Applies a Xotic coupon or a seller code. Returns true when it was applied.
+  Future<bool> applyCoupon(String raw) async {
+    final code = raw.trim().toUpperCase().replaceAll(RegExp(r'\s+'), '');
+    if (code.isEmpty) {
+      couponMessage = 'Please enter a coupon code.';
+      couponError = true;
+      notifyListeners();
+      return false;
+    }
+    applyingCoupon = true;
+    couponMessage = null;
+    notifyListeners();
+    try {
+      final s = await _repo.summary(request, addressId: _addressId, couponCode: code);
+      final r = s.coupon;
+      if (r != null && r.applied) {
+        couponCode = r.code;
+        couponMessage = r.message;
+        couponError = false;
+        summary = s;
+        _resetAttempt();
+        return true;
+      }
+      couponMessage = r?.message ?? 'Coupon $code is not valid.';
+      couponError = true;
+      return false;
+    } on ApiException catch (e) {
+      couponMessage = e.message;
+      couponError = true;
+      return false;
+    } finally {
+      applyingCoupon = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> removeCoupon() async {
+    couponCode = null;
+    couponMessage = 'Coupon removed.';
+    couponError = false;
+    _resetAttempt();
+    await load(silent: true);
   }
 
   Future<void> selectAddress(int addressId) async {
@@ -154,6 +215,7 @@ class CheckoutController extends ChangeNotifier {
         method: method,
         expectedTotal: payable,
         idempotencyKey: _idemKey,
+        couponCode: couponCode,
       );
 
       if (placed.method == PayMethod.cod) {
@@ -172,14 +234,19 @@ class CheckoutController extends ChangeNotifier {
       return await _runPayment(placed);
     } on ApiException catch (e) {
       _setBusy(false);
-      if (e.code == 'PRICE_CHANGED' || e.code == 'CANNOT_PLACE') {
+      if (e.code == 'COUPON_INVALID') {
+        couponCode = null;
+        couponMessage = e.message;
+        couponError = true;
+      }
+      if (e.code == 'PRICE_CHANGED' || e.code == 'CANNOT_PLACE' || e.code == 'COUPON_INVALID') {
         final sum = e.body['summary'];
         if (sum is Map) {
           summary = CheckoutSummary.fromJson(sum.cast<String, dynamic>());
           notifyListeners();
         }
         return OrderOutcome(
-          e.code == 'PRICE_CHANGED' ? OrderOutcomeType.priceChanged : OrderOutcomeType.blocked,
+          e.code == 'PRICE_CHANGED' || e.code == 'COUPON_INVALID' ? OrderOutcomeType.priceChanged : OrderOutcomeType.blocked,
           message: e.message,
         );
       }

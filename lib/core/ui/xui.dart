@@ -347,6 +347,8 @@ class XPriceDetails extends StatelessWidget {
   final double total;
   final String totalLabel;
   final List<MapEntry<String, double>> extraRows;
+  /// Extra discounts shown in green as "− ₹…" (seller offers, coupon) — counted in "You will save".
+  final List<MapEntry<String, double>> discountRows;
   final bool showDelivery;
 
   const XPriceDetails({
@@ -359,6 +361,7 @@ class XPriceDetails extends StatelessWidget {
     required this.total,
     this.totalLabel = 'Total Amount',
     this.extraRows = const [],
+    this.discountRows = const [],
     this.showDelivery = true,
   });
 
@@ -390,10 +393,13 @@ class XPriceDetails extends StatelessWidget {
           ),
         );
 
+    final saved = discount + discountRows.fold<double>(0, (s, e) => s + (e.value > 0 ? e.value : 0));
     return Column(
       children: [
         row('Price ($itemCount item${itemCount == 1 ? '' : 's'})', inr(totalMrp)),
         if (discount > 0) row('Discount', '− ${inr(discount)}', color: XColors.success),
+        for (final e in discountRows)
+          if (e.value > 0) row(e.key, '− ${inr(e.value)}', color: XColors.success),
         if (showDelivery)
           row('Delivery Charges', delivery <= 0 ? 'FREE' : inr(delivery),
               color: delivery <= 0 ? XColors.success : null),
@@ -404,7 +410,7 @@ class XPriceDetails extends StatelessWidget {
           child: XDashedDivider(),
         ),
         row(totalLabel, inr(total), bold: true),
-        if (discount > 0) ...[
+        if (saved > 0) ...[
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 6),
             child: XDashedDivider(),
@@ -418,7 +424,7 @@ class XPriceDetails extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              'You will save ${inr(discount)} on this order',
+              'You will save ${inr(saved)} on this order',
               style: const TextStyle(
                 color: XColors.success,
                 fontWeight: FontWeight.w600,

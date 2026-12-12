@@ -5,10 +5,11 @@ class CheckoutRepository {
   final ApiClient _api;
   CheckoutRepository([ApiClient? api]) : _api = api ?? ApiClient.instance;
 
-  Future<CheckoutSummary> summary(CheckoutRequest req, {int? addressId}) async {
+  Future<CheckoutSummary> summary(CheckoutRequest req, {int? addressId, String? couponCode}) async {
     final res = await _api.post('checkout/summary.php', body: {
       ...req.toJson(),
       if (addressId != null && addressId > 0) 'address_id': addressId,
+      if (couponCode != null && couponCode.isNotEmpty) 'coupon_code': couponCode,
     });
     return CheckoutSummary.fromJson((res['data'] as Map).cast<String, dynamic>());
   }
@@ -19,9 +20,11 @@ class CheckoutRepository {
     required PayMethod method,
     required double expectedTotal,
     required String idempotencyKey,
+    String? couponCode,
   }) async {
     final res = await _api.post('orders/place.php', body: {
       ...req.toJson(),
+      if (couponCode != null && couponCode.isNotEmpty) 'coupon_code': couponCode,
       'address_id': addressId,
       'payment_method': method == PayMethod.cod ? 'cod' : 'online',
       'expected_total': expectedTotal,

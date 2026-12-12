@@ -154,6 +154,15 @@ class PriceSummary {
   final double delivery;
   final double platformFee;
   final double total;
+  /// Seller offers (Partner → Growth → Offers) when paying online / with COD.
+  final double offerDiscount;
+  final double offerDiscountCod;
+  /// Xotic coupon discount.
+  final double couponDiscount;
+  final String? couponCode;
+  /// Seller code (coupon / gift card) applied and what it saves (part of offerDiscount).
+  final String? sellerCode;
+  final double sellerCodeSaving;
 
   const PriceSummary({
     required this.totalMrp,
@@ -162,6 +171,12 @@ class PriceSummary {
     required this.delivery,
     required this.platformFee,
     required this.total,
+    this.offerDiscount = 0,
+    this.offerDiscountCod = 0,
+    this.couponDiscount = 0,
+    this.couponCode,
+    this.sellerCode,
+    this.sellerCodeSaving = 0,
   });
 
   factory PriceSummary.fromJson(Map<String, dynamic> j) => PriceSummary(
@@ -171,7 +186,24 @@ class PriceSummary {
         delivery: asDouble(j['delivery']),
         platformFee: asDouble(j['platform_fee']),
         total: asDouble(j['total']),
+        offerDiscount: asDouble(j['offer_discount']),
+        offerDiscountCod: asDouble(j['offer_discount_cod'] ?? j['offer_discount']),
+        couponDiscount: asDouble(j['coupon_discount']),
+        couponCode: j['coupon'] is Map ? (j['coupon'] as Map)['code']?.toString() : null,
+        sellerCode: j['seller_code']?.toString(),
+        sellerCodeSaving: asDouble(j['seller_code_saving']),
       );
+
+  /// Rows for the price details: automatic seller offers, then the code (seller or Xotic).
+  List<MapEntry<String, double>> discountRows({required bool cod}) {
+    final offers = cod ? offerDiscountCod : offerDiscount;
+    final codeSaving = sellerCode != null ? sellerCodeSaving : 0.0;
+    return [
+      MapEntry('Seller Offers', (offers - codeSaving).clamp(0, double.infinity).toDouble()),
+      if (sellerCode != null) MapEntry('Seller Code ($sellerCode)', codeSaving),
+      if (couponCode != null) MapEntry('Coupon ($couponCode)', couponDiscount),
+    ];
+  }
 }
 
 class PaymentOption {
@@ -179,13 +211,111 @@ class PaymentOption {
   final String? reason;
   final double total;
   final double delivery;
-  const PaymentOption({required this.available, this.reason, required this.total, required this.delivery});
+  final double offerDiscount;
+  /// Prepaid-only seller offers the customer gives up with Cash on Delivery.
+  final double prepaidOfferLost;
+  const PaymentOption({
+    required this.available,
+    this.reason,
+    required this.total,
+    required this.delivery,
+    this.offerDiscount = 0,
+    this.prepaidOfferLost = 0,
+  });
 
   factory PaymentOption.fromJson(Map<String, dynamic>? j) => PaymentOption(
         available: asBool(j?['available']),
         reason: j?['reason'] as String?,
         total: asDouble(j?['total']),
         delivery: asDouble(j?['delivery']),
+        offerDiscount: asDouble(j?['offer_discount']),
+        prepaidOfferLost: asDouble(j?['prepaid_offer_lost']),
+      );
+}
+
+/// What happened to the coupon / seller code the customer typed.
+class CouponResult {
+  final String code;
+  final bool applied;
+  final String kind; // seller | xotic
+  final double discount;
+  final String message;
+  const CouponResult({required this.code, required this.applied, required this.kind, required this.discount, required this.message});
+
+  factory CouponResult.fromJson(Map<String, dynamic> j) => CouponResult(
+        code: asString(j['code']),
+        applied: asBool(j['applied']),
+        kind: asString(j['kind'], 'xotic'),
+        discount: asDouble(j['discount']),
+        message: asString(j['message']),
+      );
+}
+
+class OfferProduct {
+  final int id;
+  final String name;
+  final String? image;
+  final bool inCart;
+  final bool applied;
+  const OfferProduct({required this.id, required this.name, this.image, required this.inCart, required this.applied});
+
+  factory OfferProduct.fromJson(Map<String, dynamic> j) => OfferProduct(
+        id: asInt(j['id']),
+        name: asString(j['name']),
+        image: j['image'] as String?,
+        inCart: asBool(j['in_cart']),
+        applied: asBool(j['applied']),
+      );
+}
+
+/// A seller offer card (same data the website payment page shows).
+class OfferCard {
+  final int id;
+  final String type;
+  final String typeName;
+  final String title;
+  final String description;
+  final String benefit;
+  final String seller;
+  final double saving;    // paying online
+  final double savingCod; // with Cash on Delivery
+  final String hint;      // what is missing (offers not applied)
+  final String state;     // applied | locked | better
+  final List<OfferProduct> products;
+
+  const OfferCard({
+    required this.id,
+    required this.type,
+    required this.typeName,
+    required this.title,
+    required this.description,
+    required this.benefit,
+    required this.seller,
+    required this.saving,
+    required this.savingCod,
+    required this.hint,
+    required this.state,
+    required this.products,
+  });
+
+  bool get applied => state == 'applied';
+
+  factory OfferCard.fromJson(Map<String, dynamic> j, {required bool applied}) => OfferCard(
+        id: asInt(j['id']),
+        type: asString(j['type']),
+        typeName: asString(j['type_name']),
+        title: asString(j['title']),
+        description: asString(j['description']),
+        benefit: asString(j['benefit']),
+        seller: asString(j['seller']),
+        saving: asDouble(j['saving']),
+        savingCod: asDouble(j['saving_cod']),
+        hint: asString(j['hint']),
+        state: applied ? 'applied' : asString(j['state'], 'locked'),
+        products: ((j['products'] as List?) ?? [])
+            .whereType<Map>()
+            .map((e) => OfferProduct.fromJson(e.cast<String, dynamic>()))
+            .toList(),
       );
 }
 
@@ -200,6 +330,9 @@ class CheckoutSummary {
   final String? deliveryBy;
   final bool canPlaceOrder;
   final List<String> blockers;
+  final CouponResult? coupon;
+  final List<OfferCard> offersApplied;
+  final List<OfferCard> offersAvailable;
 
   /// Number of units (Flipkart counts quantity, not lines).
   int get totalQuantity => items.where((i) => i.available).fold(0, (s, i) => s + i.quantity);
@@ -215,10 +348,18 @@ class CheckoutSummary {
     required this.deliveryBy,
     required this.canPlaceOrder,
     required this.blockers,
+    this.coupon,
+    this.offersApplied = const [],
+    this.offersAvailable = const [],
   });
 
   factory CheckoutSummary.fromJson(Map<String, dynamic> j) {
     final opts = (j['payment_options'] as Map?)?.cast<String, dynamic>() ?? {};
+    final offers = (j['offers'] as Map?)?.cast<String, dynamic>() ?? {};
+    List<OfferCard> cards(String k, bool applied) => ((offers[k] as List?) ?? [])
+        .whereType<Map>()
+        .map((e) => OfferCard.fromJson(e.cast<String, dynamic>(), applied: applied))
+        .toList();
     return CheckoutSummary(
       source: asString(j['source'], 'cart'),
       address: j['address'] is Map ? CheckoutAddress.fromJson((j['address'] as Map).cast<String, dynamic>()) : null,
@@ -233,6 +374,9 @@ class CheckoutSummary {
       deliveryBy: j['delivery_by'] as String?,
       canPlaceOrder: asBool(j['can_place_order']),
       blockers: ((j['blockers'] as List?) ?? []).map((e) => e.toString()).toList(),
+      coupon: j['coupon'] is Map ? CouponResult.fromJson((j['coupon'] as Map).cast<String, dynamic>()) : null,
+      offersApplied: cards('applied', true),
+      offersAvailable: cards('available', false),
     );
   }
 }
